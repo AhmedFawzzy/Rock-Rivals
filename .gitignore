@@ -1,0 +1,15 @@
+﻿################################################################################
+# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
+################################################################################
+
+/.vs/Rock Rivals/config
+/.vs/Rock Rivals/DesignTimeBuild
+/.vs/Rock Rivals/FileContentIndex
+/.vs/Rock Rivals/v17
+/Rock Rivals BackEnd/bin/Debug/net8.0
+/Rock Rivals BackEnd/obj/Debug/net8.0
+/Rock Rivals Client/obj/Debug/net8.0/compressed
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.csproj.BuildWithSkipAnalyzers
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.sourcelink.json
+/Rock Rivals Client/obj/Debug/net8.0/staticwebassets.references.upToDateCheck.txt
+/Rock Rivals Client/obj/Debug/net8.0/staticwebassets.upToDateCheck.txt
