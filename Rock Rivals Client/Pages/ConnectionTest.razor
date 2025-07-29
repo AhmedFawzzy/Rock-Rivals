@@ -1,0 +1,178 @@
+@page "/connection-test"
+@using Rock_Rivals_Client.Services
+@using Rock_Rivals_Client.Models
+@inject GameHubService GameHubService
+@inject HttpClient Http
+
+<PageTitle>Connection Test</PageTitle>
+
+<div class="container mt-4">
+    <h2>SignalR Connection Test</h2>
+    
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Connection Status</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Connected:</strong> @(GameHubService.IsConnected ? "Yes" : "No")</p>
+                    <button class="btn btn-primary" @onclick="TestConnection" disabled="@GameHubService.IsConnected">
+                        Connect to SignalR
+                    </button>
+                    <button class="btn btn-secondary" @onclick="Disconnect" disabled="@(!GameHubService.IsConnected)">
+                        Disconnect
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Backend API Test</h5>
+                </div>
+                <div class="card-body">
+                    <button class="btn btn-info" @onclick="TestBackendApi">
+                        Test Backend API
+                    </button>
+                    @if (!string.IsNullOrEmpty(apiResponse))
+                    {
+                        <div class="mt-2">
+                            <strong>Response:</strong> @apiResponse
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Test Game Creation</h5>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="playerName">Player Name:</label>
+                        <input type="text" class="form-control" id="playerName" @bind="playerName" placeholder="Enter your name" />
+                    </div>
+                    <button class="btn btn-success mt-2" @onclick="CreateTestGame" disabled="@(!GameHubService.IsConnected)">
+                        Create Test Game
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger mt-3">
+            <strong>Error:</strong> @errorMessage
+        </div>
+    }
+    
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success mt-3">
+            <strong>Success:</strong> @successMessage
+        </div>
+    }
+</div>
+
+@code {
+    private string playerName = "";
+    private string errorMessage = "";
+    private string successMessage = "";
+    private string apiResponse = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Subscribe to events
+        GameHubService.Error += OnError;
+        GameHubService.GameCreated += OnGameCreated;
+    }
+
+    private async Task TestConnection()
+    {
+        try
+        {
+            errorMessage = "";
+            successMessage = "";
+            await GameHubService.StartAsync();
+            successMessage = "Successfully connected to SignalR hub!";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Connection failed: {ex.Message}";
+        }
+        StateHasChanged();
+    }
+
+    private async Task Disconnect()
+    {
+        try
+        {
+            await GameHubService.DisposeAsync();
+            successMessage = "Disconnected from SignalR hub.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Disconnect failed: {ex.Message}";
+        }
+        StateHasChanged();
+    }
+
+    private async Task TestBackendApi()
+    {
+        try
+        {
+            apiResponse = await Http.GetStringAsync("test");
+            successMessage = "Backend API is accessible!";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Backend API test failed: {ex.Message}";
+        }
+        StateHasChanged();
+    }
+
+    private async Task CreateTestGame()
+    {
+        if (string.IsNullOrWhiteSpace(playerName))
+        {
+            errorMessage = "Please enter a player name.";
+            return;
+        }
+
+        try
+        {
+            await GameHubService.CreateGameAsync(playerName);
+            successMessage = "Game creation request sent!";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Game creation failed: {ex.Message}";
+        }
+        StateHasChanged();
+    }
+
+    private void OnError(string message)
+    {
+        errorMessage = message;
+        StateHasChanged();
+    }
+
+    private void OnGameCreated(GameRoom gameRoom)
+    {
+        successMessage = $"Game created successfully! Game Code: {gameRoom.Code}";
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        GameHubService.Error -= OnError;
+        GameHubService.GameCreated -= OnGameCreated;
+    }
+} 

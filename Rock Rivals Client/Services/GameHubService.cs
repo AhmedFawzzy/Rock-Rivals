@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Rock_Rivals_Client.Models;
 using System.Text.Json;
+using System;
 
 namespace Rock_Rivals_Client.Services;
 
@@ -31,7 +32,26 @@ public class GameHubService : IAsyncDisposable
     {
         _hubConnection = new HubConnectionBuilder()
             .WithUrl(_hubUrl)
+            .WithAutomaticReconnect()
             .Build();
+
+        // Add connection state change handler for debugging
+        _hubConnection.Closed += async (error) =>
+        {
+            Console.WriteLine($"Connection closed: {error?.Message}");
+        };
+
+        _hubConnection.Reconnecting += error =>
+        {
+            Console.WriteLine($"Connection reconnecting: {error?.Message}");
+            return Task.CompletedTask;
+        };
+
+        _hubConnection.Reconnected += connectionId =>
+        {
+            Console.WriteLine($"Connection reconnected: {connectionId}");
+            return Task.CompletedTask;
+        };
 
         // Register event handlers
         _hubConnection.On<object>("GameCreated", (data) =>
@@ -138,7 +158,17 @@ public class GameHubService : IAsyncDisposable
             Error?.Invoke(message);
         });
 
-        await _hubConnection.StartAsync();
+        try
+        {
+            await _hubConnection.StartAsync();
+            Console.WriteLine($"Successfully connected to SignalR hub at {_hubUrl}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Failed to connect to SignalR hub: {ex.Message}");
+            Error?.Invoke($"Connection failed: {ex.Message}");
+            throw;
+        }
     }
 
     public async Task CreateGameAsync(string creatorName)
