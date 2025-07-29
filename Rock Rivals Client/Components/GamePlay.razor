@@ -1,0 +1,374 @@
+@using Rock_Rivals_Client.Models
+@using Rock_Rivals_Client.Services
+@inject HttpClient Http
+@implements IAsyncDisposable
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h4>Rock Rivals - In Progress</h4>
+        @if (timeRemaining > 0)
+        {
+            <div class="text-end">
+                <div class="progress" style="width: 200px;">
+                    <div class="progress-bar @(timeRemaining <= 10 ? "bg-danger" : "bg-primary")" 
+                         style="width: @(((float)timeRemaining / maxTime) * 100)%"></div>
+                </div>
+                <small>@timeRemaining seconds</small>
+            </div>
+        }
+    </div>
+    <div class="card-body">
+        @if (currentPhase == "SelectingQuestion")
+        {
+            @if (isMyTurn)
+            {
+                <!-- Question Selection Phase -->
+                <div class="text-center mb-4">
+                    <h3 class="text-primary">🎸 Your Turn! 🎸</h3>
+                    <p class="lead">Choose a question from any category:</p>
+                </div>
+
+                <div class="row">
+                    @foreach (var category in SelectedCategories)
+                    {
+                        <div class="col-md-4 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header text-center bg-primary text-white">
+                                    <h5 class="mb-0">@category.Name</h5>
+                                </div>
+                                <div class="card-body">
+                                    <p class="card-text">@category.Description</p>
+                                    <button @onclick="() => LoadQuestions(category.Id)" 
+                                            class="btn btn-outline-primary btn-sm w-100">
+                                        Select Question
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (availableQuestions.Count > 0)
+                {
+                    <hr />
+                    <h5>Choose Your Question:</h5>
+                    <div class="row">
+                        @foreach (var question in availableQuestions.Take(6))
+                        {
+                            <div class="col-md-6 mb-2">
+                                <button @onclick="() => SelectQuestion(question.Id)" 
+                                        class="btn btn-outline-secondary text-start w-100">
+                                    @question.QuestionText
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="text-center">
+                    <h3>🎵 @currentPlayerName's Turn 🎵</h3>
+                    <p class="lead">Waiting for question selection...</p>
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Waiting...</span>
+                    </div>
+                </div>
+            }
+        }
+        else if (currentPhase == "AnsweringQuestion" && CurrentQuestion != null)
+        {
+            <!-- Question Answering Phase -->
+            <div class="text-center mb-4">
+                <h3>🎤 Time to Answer! 🎤</h3>
+                <p class="text-muted">Selected by: @GetPlayerName(CurrentQuestion.CurrentPlayerId)</p>
+            </div>
+
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h4 class="card-title">@CurrentQuestion.QuestionText</h4>
+                </div>
+            </div>
+
+            @if (!hasAnswered)
+            {
+                <div class="row mt-4">
+                    @for (int i = 0; i < CurrentQuestion.Answers.Count; i++)
+                    {
+                        var answerIndex = i;
+                        var answer = CurrentQuestion.Answers[i];
+                        <div class="col-md-6 mb-2">
+                            <button @onclick="() => SubmitAnswer(answerIndex)" 
+                                    class="btn btn-outline-primary w-100 text-start">
+                                <strong>@(char.ConvertFromUtf32(65 + answerIndex)).</strong> @answer.Text
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info text-center mt-4">
+                    <i class="bi bi-check-circle-fill"></i> Answer submitted! Waiting for other players...
+                </div>
+            }
+
+            @if (playersAnswered.Count > 0)
+            {
+                <div class="mt-3">
+                    <small class="text-muted">
+                        Players answered: @string.Join(", ", playersAnswered)
+                    </small>
+                </div>
+            }
+        }
+        else if (showResults && questionResults != null)
+        {
+            <!-- Results Display -->
+            <div class="text-center mb-4">
+                <h3>📊 Results 📊</h3>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <h5>@questionResults.Question</h5>
+                    <p class="text-success">
+                        <strong>Correct Answer: @questionResults.CorrectAnswer</strong>
+                    </p>
+
+                    <h6>Player Answers:</h6>
+                    @foreach (var playerAnswer in questionResults.PlayerAnswers)
+                    {
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="@(playerAnswer.IsCorrect ? "text-success fw-bold" : "text-danger")">
+                                @playerAnswer.PlayerName: @playerAnswer.AnswerText
+                            </span>
+                            @if (playerAnswer.IsCorrect)
+                            {
+                                <i class="bi bi-check-circle-fill text-success"></i>
+                            }
+                            else
+                            {
+                                <i class="bi bi-x-circle-fill text-danger"></i>
+                            }
+                        </div>
+                    }
+
+                    <hr />
+                    <h6>Updated Scores:</h6>
+                    @foreach (var score in questionResults.UpdatedScores.OrderByDescending(s => s.Score))
+                    {
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="@(score.PlayerId == CurrentPlayer?.Id ? "fw-bold text-primary" : "")">
+                                @score.PlayerName
+                            </span>
+                            <span class="badge bg-secondary">@score.Score</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public GameRoom GameRoom { get; set; } = new();
+    [Parameter] public Player? CurrentPlayer { get; set; }
+    [Parameter] public GameHubService GameHub { get; set; } = null!;
+    [Parameter] public List<Category> SelectedCategories { get; set; } = new();
+    [Parameter] public Question? CurrentQuestion { get; set; }
+
+    private bool isMyTurn = false;
+    private string currentPlayerName = "";
+    private string currentPhase = "";
+    private int timeRemaining = 0;
+    private int maxTime = 60;
+    private List<Question> availableQuestions = new();
+    private bool hasAnswered = false;
+    private List<string> playersAnswered = new();
+    private bool showResults = false;
+    private QuestionResults? questionResults;
+    private System.Threading.Timer? countdownTimer;
+
+    protected override void OnInitialized()
+    {
+        // Subscribe to game events
+        GameHub.TurnStarted += OnTurnStarted;
+        GameHub.QuestionSelected += OnQuestionSelected;
+        GameHub.PlayerAnswered += OnPlayerAnswered;
+        GameHub.QuestionEnded += OnQuestionEnded;
+
+        // Initialize current state
+        UpdateCurrentTurn();
+    }
+
+    private void UpdateCurrentTurn()
+    {
+        isMyTurn = GameRoom.CurrentPlayerId == CurrentPlayer?.Id;
+        var currentPlayer = GameRoom.Players.FirstOrDefault(p => p.Id == GameRoom.CurrentPlayerId);
+        currentPlayerName = currentPlayer?.Name ?? "";
+        currentPhase = GameRoom.CurrentPhase;
+    }
+
+    private async Task LoadQuestions(int categoryId)
+    {
+        try
+        {
+            availableQuestions = await Http.GetFromJsonAsync<List<Question>>($"api/category/{categoryId}/questions") ?? new();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading questions: {ex.Message}");
+        }
+    }
+
+    private async Task SelectQuestion(int questionId)
+    {
+        try
+        {
+            await GameHub.SelectQuestionAsync(GameRoom.Code, questionId);
+            availableQuestions.Clear();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error selecting question: {ex.Message}");
+        }
+    }
+
+    private async Task SubmitAnswer(int answerIndex)
+    {
+        try
+        {
+            await GameHub.SubmitAnswerAsync(GameRoom.Code, answerIndex);
+            hasAnswered = true;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error submitting answer: {ex.Message}");
+        }
+    }
+
+    private string GetPlayerName(string playerId)
+    {
+        return GameRoom.Players.FirstOrDefault(p => p.Id == playerId)?.Name ?? "Unknown";
+    }
+
+    private void OnTurnStarted(string currentPlayerId, int timeLimit)
+    {
+        isMyTurn = currentPlayerId == CurrentPlayer?.Id;
+        var currentPlayer = GameRoom.Players.FirstOrDefault(p => p.Id == currentPlayerId);
+        currentPlayerName = currentPlayer?.Name ?? "";
+        currentPhase = "SelectingQuestion";
+        timeRemaining = timeLimit;
+        maxTime = timeLimit;
+        hasAnswered = false;
+        playersAnswered.Clear();
+        showResults = false;
+        questionResults = null;
+
+        StartCountdown();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnQuestionSelected(Question question)
+    {
+        CurrentQuestion = question;
+        currentPhase = "AnsweringQuestion";
+        timeRemaining = 30;
+        maxTime = 30;
+        hasAnswered = false;
+        playersAnswered.Clear();
+        
+        StartCountdown();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnPlayerAnswered(string playerId, string playerName)
+    {
+        if (!playersAnswered.Contains(playerName))
+        {
+            playersAnswered.Add(playerName);
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnQuestionEnded(object results)
+    {
+        try
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(results);
+            questionResults = System.Text.Json.JsonSerializer.Deserialize<QuestionResults>(json, 
+                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            
+            showResults = true;
+            StopCountdown();
+            InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error processing question results: {ex.Message}");
+        }
+    }
+
+    private void StartCountdown()
+    {
+        StopCountdown();
+        countdownTimer = new System.Threading.Timer(UpdateTimer, null, 0, 1000);
+    }
+
+    private void StopCountdown()
+    {
+        countdownTimer?.Dispose();
+        countdownTimer = null;
+    }
+
+    private void UpdateTimer(object? state)
+    {
+        if (timeRemaining > 0)
+        {
+            timeRemaining--;
+            InvokeAsync(StateHasChanged);
+        }
+        else
+        {
+            StopCountdown();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        StopCountdown();
+        
+        GameHub.TurnStarted -= OnTurnStarted;
+        GameHub.QuestionSelected -= OnQuestionSelected;
+        GameHub.PlayerAnswered -= OnPlayerAnswered;
+        GameHub.QuestionEnded -= OnQuestionEnded;
+    }
+
+    private class QuestionResults
+    {
+        public string Question { get; set; } = "";
+        public int CorrectAnswerIndex { get; set; }
+        public string CorrectAnswer { get; set; } = "";
+        public List<PlayerAnswer> PlayerAnswers { get; set; } = new();
+        public List<PlayerScore> UpdatedScores { get; set; } = new();
+    }
+
+    private class PlayerAnswer
+    {
+        public string PlayerId { get; set; } = "";
+        public string PlayerName { get; set; } = "";
+        public int AnswerIndex { get; set; }
+        public string AnswerText { get; set; } = "";
+        public bool IsCorrect { get; set; }
+    }
+
+    private class PlayerScore
+    {
+        public string PlayerId { get; set; } = "";
+        public string PlayerName { get; set; } = "";
+        public int Score { get; set; }
+    }
+} 

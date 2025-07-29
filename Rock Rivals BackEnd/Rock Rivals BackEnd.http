@@ -1,0 +1,6 @@
+@Rock_Rivals_BackEnd_HostAddress = http://localhost:5157
+
+GET {{Rock_Rivals_BackEnd_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

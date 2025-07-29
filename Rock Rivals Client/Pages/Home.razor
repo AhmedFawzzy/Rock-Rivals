@@ -1,0 +1,175 @@
+﻿@page "/"
+@using Rock_Rivals_Client.Services
+@using Rock_Rivals_Client.Models
+@using Rock_Rivals_Client.Components
+@inject GameHubService GameHub
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+<PageTitle>Rock Rivals - Multiplayer Music Trivia</PageTitle>
+
+<div class="container mt-4">
+    <div class="text-center mb-5">
+        <h1 class="display-4 text-primary">🎸 Rock Rivals 🎸</h1>
+        <p class="lead">The Ultimate Rock Music Trivia Challenge</p>
+    </div>
+
+    @if (!GameHub.IsConnected)
+    {
+        <div class="text-center">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Connecting...</span>
+            </div>
+            <p class="mt-2">Connecting to game server...</p>
+        </div>
+    }
+    else if (currentGameRoom == null)
+    {
+        <!-- Main Menu -->
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card shadow">
+                    <div class="card-body">
+                        <h3 class="card-title text-center mb-4">Join the Rock Challenge</h3>
+                        
+                        <!-- Create Game -->
+                        <div class="mb-4">
+                            <h5>Create New Game</h5>
+                            <div class="input-group mb-2">
+                                <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
+                                <button @onclick="CreateGame" disabled="@(string.IsNullOrWhiteSpace(playerName))" class="btn btn-primary">
+                                    Create Game
+                                </button>
+                            </div>
+                        </div>
+
+                        <hr />
+
+                        <!-- Join Game -->
+                        <div class="mb-3">
+                            <h5>Join Existing Game</h5>
+                            <div class="input-group mb-2">
+                                <input @bind="gameCode" @onkeypress="HandleKeyPress" class="form-control" placeholder="Game Code" maxlength="6" style="text-transform: uppercase" />
+                            </div>
+                            <div class="input-group mb-2">
+                                <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
+                                <button @onclick="JoinGame" disabled="@(string.IsNullOrWhiteSpace(playerName) || string.IsNullOrWhiteSpace(gameCode))" class="btn btn-success">
+                                    Join Game
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Game Room Interface -->
+        <GameRoomComponent GameRoom="currentGameRoom" CurrentPlayer="currentPlayer" GameHub="GameHub" />
+    }
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger mt-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i> @errorMessage
+        </div>
+    }
+</div>
+
+@code {
+    private string playerName = "";
+    private string gameCode = "";
+    private string errorMessage = "";
+    private GameRoom? currentGameRoom;
+    private Player? currentPlayer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await GameHub.StartAsync();
+            
+            // Subscribe to events
+            GameHub.GameCreated += OnGameCreated;
+            GameHub.GameJoined += OnGameJoined;
+            GameHub.Error += OnError;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to connect to game server: {ex.Message}";
+        }
+    }
+
+    private async Task CreateGame()
+    {
+        try
+        {
+            errorMessage = "";
+            await GameHub.CreateGameAsync(playerName);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to create game: {ex.Message}";
+        }
+    }
+
+    private async Task JoinGame()
+    {
+        try
+        {
+            errorMessage = "";
+            await GameHub.JoinGameAsync(gameCode.ToUpper(), playerName);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to join game: {ex.Message}";
+        }
+    }
+
+    private void HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            if (currentGameRoom == null && !string.IsNullOrWhiteSpace(playerName))
+            {
+                if (!string.IsNullOrWhiteSpace(gameCode))
+                {
+                    _ = JoinGame();
+                }
+                else
+                {
+                    _ = CreateGame();
+                }
+            }
+        }
+    }
+
+    private void OnGameCreated(GameRoom gameRoom)
+    {
+        currentGameRoom = gameRoom;
+        currentPlayer = GameHub.CurrentPlayer;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnGameJoined(Player player)
+    {
+        currentGameRoom = GameHub.CurrentGameRoom;
+        currentPlayer = player;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnError(string message)
+    {
+        errorMessage = message;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        // Unsubscribe from events
+        GameHub.GameCreated -= OnGameCreated;
+        GameHub.GameJoined -= OnGameJoined;
+        GameHub.Error -= OnError;
+    }
+}
