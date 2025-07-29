@@ -2343,11 +2343,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\ActiveProjs\\Rock Rivals\\Rock Rivals Client\\Rock Rivals Client.csproj",
+      "projectUniqueName": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\Rock Rivals Client.csproj",
       "projectName": "Rock Rivals Client",
-      "projectPath": "D:\\ActiveProjs\\Rock Rivals\\Rock Rivals Client\\Rock Rivals Client.csproj",
+      "projectPath": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\Rock Rivals Client.csproj",
       "packagesPath": "C:\\Users\\Abdulrahman\\.nuget\\packages\\",
-      "outputPath": "D:\\ActiveProjs\\Rock Rivals\\Rock Rivals Client\\obj\\",
+      "outputPath": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files\\DevExpress 23.2\\Components\\Offline Packages",

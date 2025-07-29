@@ -489,11 +489,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\ActiveProjs\\Rock Rivals\\Rock Rivals BackEnd\\Rock Rivals BackEnd.csproj",
+      "projectUniqueName": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals BackEnd\\Rock Rivals BackEnd.csproj",
       "projectName": "Rock Rivals BackEnd",
-      "projectPath": "D:\\ActiveProjs\\Rock Rivals\\Rock Rivals BackEnd\\Rock Rivals BackEnd.csproj",
+      "projectPath": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals BackEnd\\Rock Rivals BackEnd.csproj",
       "packagesPath": "C:\\Users\\Abdulrahman\\.nuget\\packages\\",
-      "outputPath": "D:\\ActiveProjs\\Rock Rivals\\Rock Rivals BackEnd\\obj\\",
+      "outputPath": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals BackEnd\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files\\DevExpress 23.2\\Components\\Offline Packages",

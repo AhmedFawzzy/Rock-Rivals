@@ -18,7 +18,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient", policy =>
     {
-        policy.WithOrigins("https://localhost:7298", "http://localhost:5298") // Blazor client URLs
+        policy.WithOrigins("https://localhost:7139", "http://localhost:5086", "https://localhost:7298", "http://localhost:5298") // Blazor client URLs
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -52,6 +52,11 @@ app.MapHub<GameHub>("/gamehub");
 // Default endpoint
 app.MapGet("/", () => "Rock Rivals API is running!")
 .WithName("GetRoot")
+.WithOpenApi();
+
+// Test endpoint for SignalR connection
+app.MapGet("/test", () => "SignalR test endpoint is working!")
+.WithName("TestSignalR")
 .WithOpenApi();
 
 app.Run();

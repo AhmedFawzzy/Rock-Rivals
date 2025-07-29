@@ -11,14 +11,34 @@ public class GameHub : Hub
     private readonly IPlayerService _playerService;
     private readonly IQuestionService _questionService;
     private readonly InMemoryStorage _storage;
+    private readonly ILogger<GameHub> _logger;
 
     public GameHub(IGameService gameService, IPlayerService playerService, 
-                   IQuestionService questionService, InMemoryStorage storage)
+                   IQuestionService questionService, InMemoryStorage storage, ILogger<GameHub> logger)
     {
         _gameService = gameService;
         _playerService = playerService;
         _questionService = questionService;
         _storage = storage;
+        _logger = logger;
+    }
+
+    public override async Task OnConnectedAsync()
+    {
+        _logger.LogInformation($"Client connected: {Context.ConnectionId}");
+        await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        _logger.LogInformation($"Client disconnected: {Context.ConnectionId}, Exception: {exception?.Message}");
+        var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
+        if (player != null)
+        {
+            await _playerService.UpdatePlayerStatusAsync(player.Id, PlayerStatus.Disconnected);
+            await Clients.Group(player.GameRoomId).SendAsync("PlayerDisconnected", player.Id);
+        }
+        await base.OnDisconnectedAsync(exception);
     }
 
     // Connection Management
@@ -41,17 +61,6 @@ public class GameHub : Hub
     public async Task LeaveGameGroup(string gameCode)
     {
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, gameCode);
-    }
-
-    public override async Task OnDisconnectedAsync(Exception? exception)
-    {
-        var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
-        if (player != null)
-        {
-            await _playerService.UpdatePlayerStatusAsync(player.Id, PlayerStatus.Disconnected);
-            await Clients.Group(player.GameRoomId).SendAsync("PlayerDisconnected", player.Id);
-        }
-        await base.OnDisconnectedAsync(exception);
     }
 
     // Game Flow Methods
