@@ -1,5 +1,13 @@
 namespace Rock_Rivals_Client.Models;
 
+public enum PlayerStatus
+{
+    Waiting,
+    Active,
+    Answered,
+    Disconnected
+}
+
 public class Player
 {
     public string Id { get; set; } = string.Empty;
@@ -7,5 +15,5 @@ public class Player
     public int Score { get; set; }
     public bool IsCreator { get; set; }
     public int JoinOrder { get; set; }
-    public string Status { get; set; } = string.Empty;
+    public PlayerStatus Status { get; set; } = PlayerStatus.Waiting;
 } 

@@ -23,7 +23,7 @@
                     </div>
                 }
                 
-                @if (GameRoom.Status == "Waiting" && CurrentPlayer?.IsCreator == true)
+                @if (GameRoom.Status == GameStatus.Waiting && CurrentPlayer?.IsCreator == true)
                 {
                     <hr />
                     <button @onclick="LeaveGame" class="btn btn-outline-danger btn-sm w-100">Leave Game</button>
@@ -34,7 +34,7 @@
 
     <!-- Main Game Area -->
     <div class="col-md-9">
-        @if (GameRoom.Status == "Waiting")
+        @if (GameRoom.Status == GameStatus.Waiting)
         {
             <!-- Waiting Room -->
             <div class="card">
@@ -128,7 +128,7 @@
                 </div>
             </div>
         }
-        else if (GameRoom.Status == "InProgress")
+                    else if (GameRoom.Status == GameStatus.InProgress)
         {
             <!-- Game In Progress -->
             <GamePlay GameRoom="GameRoom" CurrentPlayer="CurrentPlayer" GameHub="GameHub" 

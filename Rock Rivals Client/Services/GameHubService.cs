@@ -56,21 +56,39 @@ public class GameHubService : IAsyncDisposable
         // Register event handlers
         _hubConnection.On<object>("GameCreated", (data) =>
         {
+            Console.WriteLine($"GameCreated: {JsonSerializer.Serialize(data)}");
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-            var gameData = JsonSerializer.Deserialize<GameCreatedData>(JsonSerializer.Serialize(data), options);
-            if (gameData != null)
+            try
             {
-                CurrentPlayer = gameData.Player;
-                CurrentGameRoom = gameData.GameRoom;
-                GameCreated?.Invoke(gameData.GameRoom);
+                var gameData = JsonSerializer.Deserialize<GameCreatedData>(JsonSerializer.Serialize(data), options);
+                if (gameData != null)
+                {
+                    CurrentPlayer = gameData.Player;
+                    CurrentGameRoom = gameData.GameRoom;
+                    GameCreated?.Invoke(gameData.GameRoom);
+                }
+                Console.WriteLine($"GameCreated: {JsonSerializer.Serialize(gameData)}");
             }
+            catch(Exception ex)
+            {
+                Console.WriteLine($"Error deserializing GameCreated data: {ex.Message}");
+                Console.WriteLine($"Raw data: {JsonSerializer.Serialize(data)}");
+                Error?.Invoke($"Failed to process game creation: {ex.Message}");
+            }
+            
         });
 
         _hubConnection.On<Player>("PlayerJoined", (player) =>
         {
+            Console.WriteLine($"PlayerJoined event received: {player.Name} (ID: {player.Id})");
             if (CurrentGameRoom != null)
             {
                 CurrentGameRoom.Players.Add(player);
+                Console.WriteLine($"Added player to CurrentGameRoom. Total players: {CurrentGameRoom.Players.Count}");
+            }
+            else
+            {
+                Console.WriteLine("CurrentGameRoom is null, cannot add player");
             }
             PlayerJoined?.Invoke(player);
         });

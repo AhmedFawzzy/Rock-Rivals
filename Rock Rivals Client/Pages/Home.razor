@@ -93,6 +93,8 @@
             // Subscribe to events
             GameHub.GameCreated += OnGameCreated;
             GameHub.GameJoined += OnGameJoined;
+            GameHub.PlayerJoined += OnPlayerJoined;
+            GameHub.PlayerLeft += OnPlayerLeft;
             GameHub.Error += OnError;
         }
         catch (Exception ex)
@@ -159,6 +161,34 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private void OnPlayerJoined(Player player)
+    {
+        Console.WriteLine($"Home.razor: OnPlayerJoined called for player: {player.Name}");
+        // Update the current game room with the new player
+        if (currentGameRoom != null)
+        {
+            // The GameHubService already updated the CurrentGameRoom.Players list
+            // We just need to trigger a UI update
+            Console.WriteLine($"Home.razor: Triggering UI update. Current players: {currentGameRoom.Players.Count}");
+            InvokeAsync(StateHasChanged);
+        }
+        else
+        {
+            Console.WriteLine("Home.razor: currentGameRoom is null");
+        }
+    }
+
+    private void OnPlayerLeft(string playerId)
+    {
+        // Update the current game room when a player leaves
+        if (currentGameRoom != null)
+        {
+            // The GameHubService already updated the CurrentGameRoom.Players list
+            // We just need to trigger a UI update
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
     private void OnError(string message)
     {
         errorMessage = message;
@@ -170,6 +200,8 @@
         // Unsubscribe from events
         GameHub.GameCreated -= OnGameCreated;
         GameHub.GameJoined -= OnGameJoined;
+        GameHub.PlayerJoined -= OnPlayerJoined;
+        GameHub.PlayerLeft -= OnPlayerLeft;
         GameHub.Error -= OnError;
     }
 }
