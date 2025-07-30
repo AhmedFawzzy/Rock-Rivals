@@ -22,6 +22,7 @@ public class GameHubService : IAsyncDisposable
     public event Action<object>? QuestionEnded;
     public event Action<string>? Error;
     public event Action<Player>? GameJoined;
+    public event Action<string, string, int>? NextPlayerTurn;
 
     public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
     
@@ -60,13 +61,13 @@ public class GameHubService : IAsyncDisposable
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             try
             {
-                var gameData = JsonSerializer.Deserialize<GameCreatedData>(JsonSerializer.Serialize(data), options);
-                if (gameData != null)
-                {
-                    CurrentPlayer = gameData.Player;
-                    CurrentGameRoom = gameData.GameRoom;
-                    GameCreated?.Invoke(gameData.GameRoom);
-                }
+            var gameData = JsonSerializer.Deserialize<GameCreatedData>(JsonSerializer.Serialize(data), options);
+            if (gameData != null)
+            {
+                CurrentPlayer = gameData.Player;
+                CurrentGameRoom = gameData.GameRoom;
+                GameCreated?.Invoke(gameData.GameRoom);
+            }
                 Console.WriteLine($"GameCreated: {JsonSerializer.Serialize(gameData)}");
             }
             catch(Exception ex)
@@ -176,9 +177,19 @@ public class GameHubService : IAsyncDisposable
             Error?.Invoke(message);
         });
 
+        _hubConnection.On<object>("NextPlayerTurn", (data) =>
+        {
+            var json = JsonSerializer.Serialize(data);
+            var jsonDoc = JsonDocument.Parse(json);
+            var playerId = jsonDoc.RootElement.GetProperty("playerId").GetString() ?? "";
+            var playerName = jsonDoc.RootElement.GetProperty("playerName").GetString() ?? "";
+            var timeLimit = jsonDoc.RootElement.GetProperty("timeLimit").GetInt32();
+            NextPlayerTurn?.Invoke(playerId, playerName, timeLimit);
+        });
+
         try
         {
-            await _hubConnection.StartAsync();
+        await _hubConnection.StartAsync();
             Console.WriteLine($"Successfully connected to SignalR hub at {_hubUrl}");
         }
         catch (Exception ex)

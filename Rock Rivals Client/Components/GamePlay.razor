@@ -90,26 +90,35 @@
                 </div>
             </div>
 
-            @if (!hasAnswered)
+            @if (CanAnswerQuestion())
             {
-                <div class="row mt-4">
-                    @for (int i = 0; i < CurrentQuestion.Answers.Count; i++)
-                    {
-                        var answerIndex = i;
-                        var answer = CurrentQuestion.Answers[i];
-                        <div class="col-md-6 mb-2">
-                            <button @onclick="() => SubmitAnswer(answerIndex)" 
-                                    class="btn btn-outline-primary w-100 text-start">
-                                <strong>@(char.ConvertFromUtf32(65 + answerIndex)).</strong> @answer.Text
-                            </button>
-                        </div>
-                    }
-                </div>
+                @if (!hasAnswered)
+                {
+                    <div class="row mt-4">
+                        @for (int i = 0; i < CurrentQuestion.Answers.Count; i++)
+                        {
+                            var answerIndex = i;
+                            var answer = CurrentQuestion.Answers[i];
+                            <div class="col-md-6 mb-2">
+                                <button @onclick="() => SubmitAnswer(answerIndex)" 
+                                        class="btn btn-outline-primary w-100 text-start">
+                                    <strong>@(char.ConvertFromUtf32(65 + answerIndex)).</strong> @answer.Text
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-info text-center mt-4">
+                        <i class="bi bi-check-circle-fill"></i> Answer submitted! Waiting for results...
+                    </div>
+                }
             }
             else
             {
-                <div class="alert alert-info text-center mt-4">
-                    <i class="bi bi-check-circle-fill"></i> Answer submitted! Waiting for other players...
+                <div class="alert alert-warning text-center mt-4">
+                    <i class="bi bi-clock"></i> Waiting for @GetCurrentAnsweringPlayerName() to answer...
                 </div>
             }
 
@@ -189,6 +198,7 @@
     private bool showResults = false;
     private QuestionResults? questionResults;
     private System.Threading.Timer? countdownTimer;
+    private string? currentAnsweringPlayerId = null;
 
     protected override void OnInitialized()
     {
@@ -197,6 +207,7 @@
         GameHub.QuestionSelected += OnQuestionSelected;
         GameHub.PlayerAnswered += OnPlayerAnswered;
         GameHub.QuestionEnded += OnQuestionEnded;
+        GameHub.NextPlayerTurn += OnNextPlayerTurn;
 
         // Initialize current state
         UpdateCurrentTurn();
@@ -255,6 +266,35 @@
         return GameRoom.Players.FirstOrDefault(p => p.Id == playerId)?.Name ?? "Unknown";
     }
 
+    private bool IsCurrentPlayerTurn()
+    {
+        return CurrentQuestion?.CurrentPlayerId == CurrentPlayer?.Id;
+    }
+
+    private bool CanAnswerQuestion()
+    {
+        // Can answer if it's the first answer (question selector) or if it's the current player's turn to answer
+        if (CurrentQuestion == null || CurrentPlayer == null) return false;
+        
+        // If no one has answered yet, only the question selector can answer
+        if (playersAnswered.Count == 0)
+        {
+            return CurrentQuestion.CurrentPlayerId == CurrentPlayer.Id;
+        }
+        
+        // For subsequent answers, check if it's this player's turn
+        return currentAnsweringPlayerId == CurrentPlayer.Id;
+    }
+
+    private string GetCurrentAnsweringPlayerName()
+    {
+        if (currentAnsweringPlayerId != null)
+        {
+            return GetPlayerName(currentAnsweringPlayerId);
+        }
+        return GetPlayerName(CurrentQuestion?.CurrentPlayerId ?? "");
+    }
+
     private void OnTurnStarted(string currentPlayerId, int timeLimit)
     {
         isMyTurn = currentPlayerId == CurrentPlayer?.Id;
@@ -276,10 +316,11 @@
     {
         CurrentQuestion = question;
         currentPhase = "AnsweringQuestion";
-        timeRemaining = 30;
-        maxTime = 30;
+        timeRemaining = 15; // First player gets 15 seconds
+        maxTime = 15;
         hasAnswered = false;
         playersAnswered.Clear();
+        currentAnsweringPlayerId = question.CurrentPlayerId; // First player to answer
         
         StartCountdown();
         InvokeAsync(StateHasChanged);
@@ -291,6 +332,17 @@
         {
             playersAnswered.Add(playerName);
         }
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnNextPlayerTurn(string playerId, string playerName, int timeLimit)
+    {
+        currentAnsweringPlayerId = playerId;
+        timeRemaining = timeLimit;
+        maxTime = timeLimit;
+        hasAnswered = false; // Reset for the new player
+        
+        StartCountdown();
         InvokeAsync(StateHasChanged);
     }
 
@@ -334,6 +386,8 @@
         else
         {
             StopCountdown();
+            // If the current player didn't answer in time, the backend will handle it
+            // and send QuestionEnded event
         }
     }
 
@@ -345,6 +399,7 @@
         GameHub.QuestionSelected -= OnQuestionSelected;
         GameHub.PlayerAnswered -= OnPlayerAnswered;
         GameHub.QuestionEnded -= OnQuestionEnded;
+        GameHub.NextPlayerTurn -= OnNextPlayerTurn;
     }
 
     private class QuestionResults

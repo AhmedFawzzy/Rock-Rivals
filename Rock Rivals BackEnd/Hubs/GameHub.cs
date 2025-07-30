@@ -219,6 +219,21 @@ public class GameHub : Hub
 
             _storage.UpdateGameRoom(gameRoom);
 
+            // Start a timer to auto-end the question if no answer is given
+            _ = Task.Delay(15000).ContinueWith(async _ =>
+            {
+                var currentGameRoom = await _gameService.GetGameStatusAsync(gameCode);
+                if (currentGameRoom?.GameState.CurrentQuestionId == questionId && 
+                    currentGameRoom.GameState.PlayersAnswered.Count == 0)
+                {
+                    var currentQuestion = _questionService.GetQuestionById(questionId);
+                    if (currentQuestion != null)
+                    {
+                        await EndQuestion(gameCode, currentGameRoom, currentQuestion);
+                    }
+                }
+            });
+
             // Send question to all players (without correct answer info)
             var questionForClients = new
             {
@@ -230,10 +245,10 @@ public class GameHub : Hub
 
             await Clients.Group(gameCode).SendAsync("QuestionSelected", questionForClients);
 
-            // Start answer timer (30 seconds)
+            // Start answer timer (15 seconds for single player answer)
             await Clients.Group(gameCode).SendAsync("AnswerTimerStarted", new
             {
-                TimeLimit = 30,
+                TimeLimit = 15,
                 QuestionId = questionId
             });
         }
@@ -262,6 +277,32 @@ public class GameHub : Hub
                 return;
             }
 
+            // Determine who can answer based on the current state
+            var canAnswer = false;
+            if (gameRoom.GameState.PlayersAnswered.Count == 0)
+            {
+                // First answer: only the question selector can answer
+                var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+                canAnswer = currentPlayer != null && player.Id == currentPlayer.Id;
+            }
+            else
+            {
+                // Subsequent answers: next player in order can answer
+                var activePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).OrderBy(p => p.JoinOrder).ToList();
+                var lastAnsweredPlayer = gameRoom.GameState.PlayersAnswered.Last();
+                var lastAnsweredIndex = activePlayers.FindIndex(p => p.Id == lastAnsweredPlayer);
+                var nextPlayerIndex = (lastAnsweredIndex + 1) % activePlayers.Count;
+                var nextPlayer = activePlayers[nextPlayerIndex];
+                
+                canAnswer = player.Id == nextPlayer.Id;
+            }
+
+            if (!canAnswer)
+            {
+                await Clients.Caller.SendAsync("Error", "It's not your turn to answer");
+                return;
+            }
+
             var question = _questionService.GetQuestionById(gameRoom.GameState.CurrentQuestionId.Value);
             if (question == null) return;
 
@@ -275,10 +316,15 @@ public class GameHub : Hub
             if (isCorrect)
             {
                 await _playerService.UpdatePlayerScoreAsync(player.Id, 100);
+                _logger.LogInformation($"Player {player.Name} answered correctly and earned 100 points");
                 
                 // End question immediately on correct answer
                 await EndQuestion(gameCode, gameRoom, question);
                 return;
+            }
+            else
+            {
+                _logger.LogInformation($"Player {player.Name} answered incorrectly");
             }
 
             _storage.UpdateGameRoom(gameRoom);
@@ -290,11 +336,26 @@ public class GameHub : Hub
                 PlayerName = player.Name
             });
 
-            // Check if all players have answered
-            var activePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).Count();
-            if (gameRoom.GameState.PlayersAnswered.Count >= activePlayers)
+            // Check if all players have answered (if no one got it correct)
+            var totalActivePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).Count();
+            if (gameRoom.GameState.PlayersAnswered.Count >= totalActivePlayers)
             {
+                // All players answered incorrectly, end the question
                 await EndQuestion(gameCode, gameRoom, question);
+            }
+            else
+            {
+                // More players can still answer, continue the round
+                var nextPlayer = GetNextPlayerToAnswer(gameRoom);
+                if (nextPlayer != null)
+                {
+                    await Clients.Group(gameCode).SendAsync("NextPlayerTurn", new
+                    {
+                        PlayerId = nextPlayer.Id,
+                        PlayerName = nextPlayer.Name,
+                        TimeLimit = 10 // 10 seconds for subsequent answers
+                    });
+                }
             }
         }
         catch (Exception ex)
@@ -361,5 +422,17 @@ public class GameHub : Hub
         {
             await Clients.Caller.SendAsync("Error", "Failed to leave game: " + ex.Message);
         }
+    }
+
+    private Models.Game.Player? GetNextPlayerToAnswer(Models.Game.GameRoom gameRoom)
+    {
+        var activePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).OrderBy(p => p.JoinOrder).ToList();
+        if (activePlayers.Count == 0) return null;
+
+        var lastAnsweredPlayer = gameRoom.GameState.PlayersAnswered.Last();
+        var lastAnsweredIndex = activePlayers.FindIndex(p => p.Id == lastAnsweredPlayer);
+        var nextPlayerIndex = (lastAnsweredIndex + 1) % activePlayers.Count;
+        
+        return activePlayers[nextPlayerIndex];
     }
 } 
