@@ -5,6 +5,7 @@ namespace Rock_Rivals_BackEnd.Models.DTOs;
 public class GameRoomDto
 {
     public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
     public string CreatorId { get; set; } = string.Empty;
     public List<PlayerDto> Players { get; set; } = new();
     public GameStatus Status { get; set; }

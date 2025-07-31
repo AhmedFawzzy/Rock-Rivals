@@ -8,13 +8,29 @@
     <div class="col-md-3">
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">Game: @GameRoom.Code</h5>
+                <h5 class="mb-0"><i class="bi bi-controller"></i> Game Room</h5>
+                @if (!string.IsNullOrWhiteSpace(GameRoom.Name))
+                {
+                    <h6 class="mb-0 text-light">@GameRoom.Name</h6>
+                }
             </div>
             <div class="card-body">
-                <h6>Players (@GameRoom.Players.Count/4)</h6>
+                <!-- Game Code Display -->
+                <div class="text-center mb-3">
+                    <h6 class="text-muted">Game Code</h6>
+                    <div class="bg-light p-2 rounded border">
+                        <h4 class="text-primary mb-0 font-monospace">@GameRoom.Code</h4>
+                    </div>
+                    <small class="text-muted">Share this code with friends!</small>
+                </div>
+                
+                <hr />
+                
+                <!-- Players List -->
+                <h6><i class="bi bi-people"></i> Players (@GameRoom.Players.Count/4)</h6>
                 @foreach (var player in GameRoom.Players.OrderBy(p => p.JoinOrder))
                 {
-                    <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2 p-2 @(player.Id == CurrentPlayer?.Id ? "bg-primary bg-opacity-10 rounded" : "")">
                         <span class="@(player.Id == CurrentPlayer?.Id ? "fw-bold text-primary" : "")">
                             @if (player.IsCreator) { <i class="bi bi-star-fill text-warning"></i> }
                             @player.Name
@@ -26,7 +42,9 @@
                 @if (GameRoom.Status == GameStatus.Waiting && CurrentPlayer?.IsCreator == true)
                 {
                     <hr />
-                    <button @onclick="LeaveGame" class="btn btn-outline-danger btn-sm w-100">Leave Game</button>
+                    <button @onclick="LeaveGame" class="btn btn-outline-danger btn-sm w-100">
+                        <i class="bi bi-box-arrow-left"></i> Leave Game
+                    </button>
                 }
             </div>
         </div>
@@ -38,92 +56,113 @@
         {
             <!-- Waiting Room -->
             <div class="card">
-                <div class="card-header">
-                    <h4>Waiting for Players</h4>
+                <div class="card-header bg-warning text-dark">
+                    <h4 class="mb-0"><i class="bi bi-hourglass-split"></i> Waiting Room</h4>
                 </div>
                 <div class="card-body">
                     @if (CurrentPlayer?.IsCreator == true)
                     {
                         @if (GameRoom.Players.Count >= 2)
                         {
-                            @if (selectedCategories.Count == 0)
-                            {
-                                <div class="mb-4">
-                                    <h5>Select 3-6 Categories</h5>
-                                    <p>Choose the rock music categories for this game:</p>
-                                    
-                                    @if (availableCategories != null)
+                            <div class="text-center mb-4">
+                                <h5><i class="bi bi-check-circle-fill text-success"></i> Ready to Start!</h5>
+                                <p class="text-muted">Categories are selected and players have joined. Ready to start the game!</p>
+                            </div>
+                            
+                            <div class="row justify-content-center">
+                                @if (selectedCategories.Count > 0)
+                                {
+                                    @foreach (var category in selectedCategories)
                                     {
-                                        <div class="row">
-                                            @foreach (var category in availableCategories)
-                                            {
-                                                <div class="col-md-6 mb-2">
-                                                    <div class="form-check">
-                                                        <input class="form-check-input" type="checkbox" 
-                                                               id="category-@category.Id"
-                                                               @onchange="@((e) => ToggleCategory(category.Id, (bool)(e.Value ?? false)))" />
-                                                        <label class="form-check-label" for="category-@category.Id">
-                                                            <strong>@category.Name</strong><br />
-                                                            <small class="text-muted">@category.Description (@category.QuestionCount questions)</small>
-                                                        </label>
-                                                    </div>
-                                                </div>
-                                            }
-                                        </div>
-                                        
-                                        <button @onclick="SelectCategories" 
-                                                disabled="@(selectedCategoryIds.Count < 3 || selectedCategoryIds.Count > 6)"
-                                                class="btn btn-primary mt-3">
-                                            Select Categories (@selectedCategoryIds.Count/6)
-                                        </button>
-                                    }
-                                    else
-                                    {
-                                        <div class="text-center">
-                                            <div class="spinner-border" role="status">
-                                                <span class="visually-hidden">Loading categories...</span>
-                                            </div>
+                                        <div class="col-md-4 mb-2">
+                                            <span class="badge bg-primary fs-6 p-2">@category.Name</span>
                                         </div>
                                     }
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="mb-4">
-                                    <h5>Selected Categories</h5>
-                                    <div class="row">
-                                        @foreach (var category in selectedCategories)
-                                        {
-                                            <div class="col-md-4 mb-2">
-                                                <span class="badge bg-primary">@category.Name</span>
-                                            </div>
-                                        }
-                                    </div>
-                                    
-                                    <button @onclick="StartGame" class="btn btn-success mt-3">
-                                        Start Game
-                                    </button>
-                                </div>
-                            }
+                                }
+                                else if (GameRoom.SelectedCategories.Count > 0)
+                                {
+                                    @foreach (var categoryId in GameRoom.SelectedCategories)
+                                    {
+                                        <div class="col-md-4 mb-2">
+                                            <span class="badge bg-primary fs-6 p-2">Category @categoryId</span>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                            
+                            <div class="text-center mt-4">
+                                <button @onclick="StartGame" class="btn btn-success btn-lg">
+                                    <i class="bi bi-play-circle"></i> Start Game
+                                </button>
+                            </div>
                         }
                         else
                         {
-                            <p>Waiting for at least 2 players to start the game...</p>
+                            <div class="text-center">
+                                <i class="bi bi-people text-muted" style="font-size: 3rem;"></i>
+                                <h5 class="mt-3">Waiting for Players</h5>
+                                <p class="text-muted">Need at least 2 players to start the game.</p>
+                                <div class="alert alert-info">
+                                    <strong>Current players:</strong> @GameRoom.Players.Count
+                                </div>
+                                
+                                <div class="mt-4">
+                                    <h6>Selected Categories:</h6>
+                                    <div class="row justify-content-center">
+                                        @if (selectedCategories.Count > 0)
+                                        {
+                                            @foreach (var category in selectedCategories)
+                                            {
+                                                <div class="col-md-4 mb-2">
+                                                    <span class="badge bg-primary fs-6 p-2">@category.Name</span>
+                                                </div>
+                                            }
+                                        }
+                                        else if (GameRoom.SelectedCategories.Count > 0)
+                                        {
+                                            @foreach (var categoryId in GameRoom.SelectedCategories)
+                                            {
+                                                <div class="col-md-4 mb-2">
+                                                    <span class="badge bg-primary fs-6 p-2">Category @categoryId</span>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            </div>
                         }
                     }
                     else
                     {
-                        <p>Waiting for @GameRoom.Players.FirstOrDefault(p => p.IsCreator)?.Name to start the game...</p>
-                        @if (selectedCategories.Count > 0)
-                        {
-                            <div class="mt-3">
+                        <div class="text-center">
+                            <i class="bi bi-hourglass text-muted" style="font-size: 3rem;"></i>
+                            <h5 class="mt-3">Waiting for Game to Start</h5>
+                            <p class="text-muted">Waiting for <strong>@GameRoom.Players.FirstOrDefault(p => p.IsCreator)?.Name</strong> to start the game...</p>
+                            
+                            <div class="mt-4">
                                 <h6>Selected Categories:</h6>
-                                @foreach (var category in selectedCategories)
-                                {
-                                    <span class="badge bg-primary me-1">@category.Name</span>
-                                }
+                                <div class="row justify-content-center">
+                                    @if (selectedCategories.Count > 0)
+                                    {
+                                        @foreach (var category in selectedCategories)
+                                        {
+                                            <div class="col-md-4 mb-2">
+                                                <span class="badge bg-primary fs-6 p-2">@category.Name</span>
+                                            </div>
+                                        }
+                                    }
+                                    else if (GameRoom.SelectedCategories.Count > 0)
+                                    {
+                                        @foreach (var categoryId in GameRoom.SelectedCategories)
+                                        {
+                                            <div class="col-md-4 mb-2">
+                                                <span class="badge bg-primary fs-6 p-2">Category @categoryId</span>
+                                            </div>
+                                        }
+                                    }
+                                </div>
                             </div>
-                        }
+                        </div>
                     }
                 </div>
             </div>
@@ -142,22 +181,20 @@
     [Parameter] public Player? CurrentPlayer { get; set; }
     [Parameter] public GameHubService GameHub { get; set; } = null!;
 
-    private List<Category>? availableCategories;
     private List<Category> selectedCategories = new();
-    private List<int> selectedCategoryIds = new();
     private Question? currentQuestion;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            // Load available categories
-            availableCategories = await Http.GetFromJsonAsync<List<Category>>("api/category");
-            
             // Subscribe to game events
             GameHub.CategoriesSelected += OnCategoriesSelected;
             GameHub.GameStarted += OnGameStarted;
             GameHub.QuestionSelected += OnQuestionSelected;
+            
+            // Load selected categories if game room has category IDs
+            await LoadSelectedCategories();
         }
         catch (Exception ex)
         {
@@ -165,31 +202,41 @@
         }
     }
 
-    private void ToggleCategory(int categoryId, bool isSelected)
+    protected override async Task OnParametersSetAsync()
     {
-        if (isSelected)
-        {
-            if (selectedCategoryIds.Count < 6 && !selectedCategoryIds.Contains(categoryId))
-            {
-                selectedCategoryIds.Add(categoryId);
-            }
-        }
-        else
-        {
-            selectedCategoryIds.Remove(categoryId);
-        }
-        StateHasChanged();
+        await LoadSelectedCategories();
     }
 
-    private async Task SelectCategories()
+    private async Task LoadSelectedCategories()
     {
         try
         {
-            await GameHub.SelectCategoriesAsync(GameRoom.Code, selectedCategoryIds.ToArray());
+            Console.WriteLine($"LoadSelectedCategories called. GameRoom: {GameRoom?.Code}, SelectedCategories count: {GameRoom?.SelectedCategories?.Count ?? 0}");
+            
+            if (GameRoom?.SelectedCategories != null && GameRoom.SelectedCategories.Count > 0)
+            {
+                // Load all available categories first
+                var allCategories = await Http.GetFromJsonAsync<List<Category>>("api/category");
+                if (allCategories != null)
+                {
+                    Console.WriteLine($"Loaded {allCategories.Count} total categories");
+                    
+                    // Filter to only the selected categories
+                    selectedCategories = allCategories
+                        .Where(c => GameRoom.SelectedCategories.Contains(c.Id))
+                        .ToList();
+                    
+                    Console.WriteLine($"Found {selectedCategories.Count} selected categories: {string.Join(", ", selectedCategories.Select(c => c.Name))}");
+                }
+            }
+            else
+            {
+                Console.WriteLine("No selected categories found in game room");
+            }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error selecting categories: {ex.Message}");
+            Console.WriteLine($"Error loading selected categories: {ex.Message}");
         }
     }
 

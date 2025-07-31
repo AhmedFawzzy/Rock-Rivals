@@ -22,7 +22,22 @@ public class GameController : ControllerBase
     {
         try
         {
-            var gameRoom = await _gameService.CreateGameAsync(request.CreatorName);
+            var gameRoom = await _gameService.CreateGameAsync(request.CreatorName, request.GameName);
+            var gameRoomDto = MapToGameRoomDto(gameRoom);
+            return Ok(gameRoomDto);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    [HttpPost("create-with-categories")]
+    public async Task<ActionResult<GameRoomDto>> CreateGameWithCategories(CreateGameWithCategoriesRequest request)
+    {
+        try
+        {
+            var gameRoom = await _gameService.CreateGameWithCategoriesAsync(request.CreatorName, request.CategoryIds, request.GameName);
             var gameRoomDto = MapToGameRoomDto(gameRoom);
             return Ok(gameRoomDto);
         }
@@ -135,6 +150,7 @@ public class GameController : ControllerBase
         return new GameRoomDto
         {
             Code = gameRoom.Code,
+            Name = gameRoom.Name,
             CreatorId = gameRoom.CreatorId,
             Players = gameRoom.Players.Select(MapToPlayerDto).ToList(),
             Status = gameRoom.Status,

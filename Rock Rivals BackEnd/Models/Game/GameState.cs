@@ -12,4 +12,6 @@ public class GameState
     public int? CurrentQuestionId { get; set; }
     public Dictionary<string, int> PlayerAnswers { get; set; } = new();
     public DateTime QuestionStartTime { get; set; }
+    public bool IsQuestionRepeated { get; set; } = false;
+    public int QuestionRepeatCount { get; set; } = 0;
 } 

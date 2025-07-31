@@ -64,11 +64,34 @@ public class GameHub : Hub
     }
 
     // Game Flow Methods
-    public async Task CreateGame(string creatorName)
+    public async Task CreateGame(string creatorName, string gameName = "")
     {
         try
         {
-            var gameRoom = await _gameService.CreateGameAsync(creatorName);
+            var gameRoom = await _gameService.CreateGameAsync(creatorName, gameName);
+            var creator = gameRoom.Players.First();
+            
+            await _playerService.SetPlayerConnectionAsync(creator.Id, Context.ConnectionId);
+            await Groups.AddToGroupAsync(Context.ConnectionId, gameRoom.Code);
+            
+            await Clients.Caller.SendAsync("GameCreated", new
+            {
+                GameCode = gameRoom.Code,
+                Player = creator,
+                GameRoom = gameRoom
+            });
+        }
+        catch (Exception ex)
+        {
+            await Clients.Caller.SendAsync("Error", "Failed to create game: " + ex.Message);
+        }
+    }
+
+    public async Task CreateGameWithCategories(string creatorName, int[] categoryIds, string gameName = "")
+    {
+        try
+        {
+            var gameRoom = await _gameService.CreateGameWithCategoriesAsync(creatorName, categoryIds, gameName);
             var creator = gameRoom.Players.First();
             
             await _playerService.SetPlayerConnectionAsync(creator.Id, Context.ConnectionId);
@@ -329,19 +352,20 @@ public class GameHub : Hub
 
             _storage.UpdateGameRoom(gameRoom);
 
-            // Notify that player answered (but don't reveal if correct/incorrect)
+            // Notify that player answered (but don't reveal if correct/incorrect or what they answered)
             await Clients.Group(gameCode).SendAsync("PlayerAnswered", new
             {
                 PlayerId = player.Id,
-                PlayerName = player.Name
+                PlayerName = player.Name,
+                IsCorrect = isCorrect // Only reveal if they got it correct
             });
 
             // Check if all players have answered (if no one got it correct)
             var totalActivePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).Count();
             if (gameRoom.GameState.PlayersAnswered.Count >= totalActivePlayers)
             {
-                // All players answered incorrectly, end the question
-                await EndQuestion(gameCode, gameRoom, question);
+                // All players answered incorrectly, repeat the question for the next player in turn order
+                await RepeatQuestionForNextPlayer(gameCode, gameRoom, question);
             }
             else
             {
@@ -366,7 +390,7 @@ public class GameHub : Hub
 
     private async Task EndQuestion(string gameCode, Models.Game.GameRoom gameRoom, Models.Questions.QuestionCard question)
     {
-        // Show results
+        // Show results - only reveal incorrect answers at the end
         var results = new
         {
             Question = question.Question,
@@ -385,7 +409,9 @@ public class GameHub : Hub
                 PlayerId = p.Id,
                 PlayerName = p.Name,
                 Score = p.Score
-            }).ToList()
+            }).ToList(),
+            WasRepeated = gameRoom.GameState.IsQuestionRepeated,
+            RepeatCount = gameRoom.GameState.QuestionRepeatCount
         };
 
         await Clients.Group(gameCode).SendAsync("QuestionEnded", results);
@@ -396,6 +422,11 @@ public class GameHub : Hub
         await _gameService.AdvanceTurnAsync(gameCode);
         var updatedGameRoom = await _gameService.GetGameStatusAsync(gameCode);
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+
+        // Reset question repeat state for the next question
+        updatedGameRoom.GameState.IsQuestionRepeated = false;
+        updatedGameRoom.GameState.QuestionRepeatCount = 0;
+        _storage.UpdateGameRoom(updatedGameRoom);
 
         await Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
@@ -422,6 +453,81 @@ public class GameHub : Hub
         {
             await Clients.Caller.SendAsync("Error", "Failed to leave game: " + ex.Message);
         }
+    }
+
+    private async Task RepeatQuestionForNextPlayer(string gameCode, Models.Game.GameRoom gameRoom, Models.Questions.QuestionCard question)
+    {
+        // Mark that this question is being repeated
+        gameRoom.GameState.IsQuestionRepeated = true;
+        gameRoom.GameState.QuestionRepeatCount++;
+
+        // Get the original question selector (first player who selected this question)
+        var questionSelector = GetQuestionSelector(gameRoom);
+        if (questionSelector == null)
+        {
+            // If no question selector found, end the question
+            await EndQuestion(gameCode, gameRoom, question);
+            return;
+        }
+
+        // Reset the answering state for the repeated question
+        gameRoom.GameState.PlayersAnswered.Clear();
+        gameRoom.GameState.PlayerAnswers.Clear();
+        gameRoom.GameState.CurrentPlayerId = questionSelector.Id;
+        gameRoom.GameState.QuestionStartTime = DateTime.UtcNow;
+
+        _storage.UpdateGameRoom(gameRoom);
+
+        // Notify all players that the question is being repeated
+        await Clients.Group(gameCode).SendAsync("QuestionRepeated", new
+        {
+            QuestionId = question.Id,
+            Question = question.Question,
+            Answers = question.Answers.Select((a, index) => new { Index = index, Text = a.Text }).ToList(),
+            CurrentPlayerId = questionSelector.Id,
+            PlayerName = questionSelector.Name,
+            RepeatCount = gameRoom.GameState.QuestionRepeatCount,
+            TimeLimit = 15 // 15 seconds for the repeated question
+        });
+
+        // Start a timer for the repeated question
+        _ = Task.Delay(15000).ContinueWith(async _ =>
+        {
+            var currentGameRoom = await _gameService.GetGameStatusAsync(gameCode);
+            if (currentGameRoom?.GameState.CurrentQuestionId == question.Id && 
+                currentGameRoom.GameState.PlayersAnswered.Count == 0)
+            {
+                // No one answered the repeated question, repeat again for the question selector
+                await RepeatQuestionForNextPlayer(gameCode, currentGameRoom, question);
+            }
+        });
+    }
+
+    private Models.Game.Player? GetQuestionSelector(Models.Game.GameRoom gameRoom)
+    {
+        // The question selector is the player who is currently in turn (who selected the question)
+        var activePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).OrderBy(p => p.JoinOrder).ToList();
+        if (activePlayers.Count == 0) return null;
+
+        // Find the player who is currently in turn (the question selector)
+        var questionSelector = activePlayers.FirstOrDefault(p => p.Id == gameRoom.GameState.CurrentPlayerId);
+        return questionSelector;
+    }
+
+    private Models.Game.Player? GetNextPlayerInTurnOrder(Models.Game.GameRoom gameRoom)
+    {
+        var activePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).OrderBy(p => p.JoinOrder).ToList();
+        if (activePlayers.Count == 0) return null;
+
+        // Get the current player (who selected the question)
+        var currentPlayer = activePlayers.FirstOrDefault(p => p.Id == gameRoom.GameState.CurrentPlayerId);
+        if (currentPlayer == null) return null;
+
+        // Find the next player in turn order
+        var currentIndex = activePlayers.FindIndex(p => p.Id == currentPlayer.Id);
+        var nextIndex = (currentIndex + 1) % activePlayers.Count;
+        
+        return activePlayers[nextIndex];
     }
 
     private Models.Game.Player? GetNextPlayerToAnswer(Models.Game.GameRoom gameRoom)

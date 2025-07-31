@@ -76,13 +76,13 @@
       <AssetFile>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\staticwebassets\Rock Rivals Client.styles.css'))</AssetFile>
       <Selectors><![CDATA[[]]]></Selectors>
       <EndpointProperties><![CDATA[[{"Name":"fingerprint","Value":"bqqht83wt4"},{"Name":"integrity","Value":"sha256-bdE0GsmdoprDL8OS\u002BiTJTXauBkwQFWCrYJOA2YEKanc="},{"Name":"label","Value":"Rock Rivals Client.styles.css"}]]]></EndpointProperties>
-      <ResponseHeaders><![CDATA[[{"Name":"Accept-Ranges","Value":"bytes"},{"Name":"Cache-Control","Value":"max-age=31536000, immutable"},{"Name":"Content-Length","Value":"4653"},{"Name":"Content-Type","Value":"text/css"},{"Name":"ETag","Value":"\u0022bdE0GsmdoprDL8OS\u002BiTJTXauBkwQFWCrYJOA2YEKanc=\u0022"},{"Name":"Last-Modified","Value":"Tue, 29 Jul 2025 08:35:41 GMT"}]]]></ResponseHeaders>
+      <ResponseHeaders><![CDATA[[{"Name":"Accept-Ranges","Value":"bytes"},{"Name":"Cache-Control","Value":"max-age=31536000, immutable"},{"Name":"Content-Length","Value":"4653"},{"Name":"Content-Type","Value":"text/css"},{"Name":"ETag","Value":"\u0022bdE0GsmdoprDL8OS\u002BiTJTXauBkwQFWCrYJOA2YEKanc=\u0022"},{"Name":"Last-Modified","Value":"Thu, 31 Jul 2025 10:14:58 GMT"}]]]></ResponseHeaders>
     </StaticWebAssetEndpoint>
     <StaticWebAssetEndpoint Include="Rock Rivals Client.styles.css">
       <AssetFile>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\staticwebassets\Rock Rivals Client.styles.css'))</AssetFile>
       <Selectors><![CDATA[[]]]></Selectors>
       <EndpointProperties><![CDATA[[{"Name":"integrity","Value":"sha256-bdE0GsmdoprDL8OS\u002BiTJTXauBkwQFWCrYJOA2YEKanc="}]]]></EndpointProperties>
-      <ResponseHeaders><![CDATA[[{"Name":"Accept-Ranges","Value":"bytes"},{"Name":"Cache-Control","Value":"no-cache"},{"Name":"Content-Length","Value":"4653"},{"Name":"Content-Type","Value":"text/css"},{"Name":"ETag","Value":"\u0022bdE0GsmdoprDL8OS\u002BiTJTXauBkwQFWCrYJOA2YEKanc=\u0022"},{"Name":"Last-Modified","Value":"Tue, 29 Jul 2025 08:35:41 GMT"}]]]></ResponseHeaders>
+      <ResponseHeaders><![CDATA[[{"Name":"Accept-Ranges","Value":"bytes"},{"Name":"Cache-Control","Value":"no-cache"},{"Name":"Content-Length","Value":"4653"},{"Name":"Content-Type","Value":"text/css"},{"Name":"ETag","Value":"\u0022bdE0GsmdoprDL8OS\u002BiTJTXauBkwQFWCrYJOA2YEKanc=\u0022"},{"Name":"Last-Modified","Value":"Thu, 31 Jul 2025 10:14:58 GMT"}]]]></ResponseHeaders>
     </StaticWebAssetEndpoint>
     <StaticWebAssetEndpoint Include="sample-data/weather.iag0ou56lh.json">
       <AssetFile>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\staticwebassets\sample-data\weather.json'))</AssetFile>

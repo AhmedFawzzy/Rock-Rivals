@@ -18,11 +18,13 @@ public class GameHubService : IAsyncDisposable
     public event Action<GameRoom>? GameStarted;
     public event Action<string, int>? TurnStarted;
     public event Action<Question>? QuestionSelected;
-    public event Action<string, string>? PlayerAnswered;
+    public event Action<string, string, bool>? PlayerAnswered;
     public event Action<object>? QuestionEnded;
     public event Action<string>? Error;
     public event Action<Player>? GameJoined;
     public event Action<string, string, int>? NextPlayerTurn;
+    public event Action? GameLeft;
+    public event Action<Question, string, int>? QuestionRepeated;
 
     public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
     
@@ -155,7 +157,8 @@ public class GameHubService : IAsyncDisposable
             var jsonDoc = JsonDocument.Parse(json);
             var playerId = jsonDoc.RootElement.GetProperty("playerId").GetString() ?? "";
             var playerName = jsonDoc.RootElement.GetProperty("playerName").GetString() ?? "";
-            PlayerAnswered?.Invoke(playerId, playerName);
+            var isCorrect = jsonDoc.RootElement.GetProperty("isCorrect").GetBoolean();
+            PlayerAnswered?.Invoke(playerId, playerName, isCorrect);
         });
 
         _hubConnection.On<object>("QuestionEnded", (results) =>
@@ -177,6 +180,11 @@ public class GameHubService : IAsyncDisposable
             Error?.Invoke(message);
         });
 
+        _hubConnection.On<string>("GameLeft", (message) =>
+        {
+            GameLeft?.Invoke();
+        });
+
         _hubConnection.On<object>("NextPlayerTurn", (data) =>
         {
             var json = JsonSerializer.Serialize(data);
@@ -185,6 +193,23 @@ public class GameHubService : IAsyncDisposable
             var playerName = jsonDoc.RootElement.GetProperty("playerName").GetString() ?? "";
             var timeLimit = jsonDoc.RootElement.GetProperty("timeLimit").GetInt32();
             NextPlayerTurn?.Invoke(playerId, playerName, timeLimit);
+        });
+
+        _hubConnection.On<object>("QuestionRepeated", (data) =>
+        {
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var json = JsonSerializer.Serialize(data);
+            var jsonDoc = JsonDocument.Parse(json);
+            var question = new Question
+            {
+                Id = jsonDoc.RootElement.GetProperty("questionId").GetInt32(),
+                QuestionText = jsonDoc.RootElement.GetProperty("question").GetString() ?? "",
+                Answers = JsonSerializer.Deserialize<List<Answer>>(jsonDoc.RootElement.GetProperty("answers").GetRawText(), options) ?? new(),
+                CurrentPlayerId = jsonDoc.RootElement.GetProperty("currentPlayerId").GetString() ?? ""
+            };
+            var playerName = jsonDoc.RootElement.GetProperty("playerName").GetString() ?? "";
+            var repeatCount = jsonDoc.RootElement.GetProperty("repeatCount").GetInt32();
+            QuestionRepeated?.Invoke(question, playerName, repeatCount);
         });
 
         try
@@ -200,11 +225,19 @@ public class GameHubService : IAsyncDisposable
         }
     }
 
-    public async Task CreateGameAsync(string creatorName)
+    public async Task CreateGameAsync(string creatorName, string gameName = "")
     {
         if (_hubConnection is not null)
         {
-            await _hubConnection.SendAsync("CreateGame", creatorName);
+            await _hubConnection.SendAsync("CreateGame", creatorName, gameName);
+        }
+    }
+
+    public async Task CreateGameWithCategoriesAsync(string creatorName, int[] categoryIds, string gameName = "")
+    {
+        if (_hubConnection is not null)
+        {
+            await _hubConnection.SendAsync("CreateGameWithCategories", creatorName, categoryIds, gameName);
         }
     }
 

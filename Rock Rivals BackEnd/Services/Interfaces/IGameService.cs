@@ -4,7 +4,8 @@ namespace Rock_Rivals_BackEnd.Services.Interfaces;
 
 public interface IGameService
 {
-    Task<GameRoom> CreateGameAsync(string creatorName);
+    Task<GameRoom> CreateGameAsync(string creatorName, string gameName = "");
+    Task<GameRoom> CreateGameWithCategoriesAsync(string creatorName, int[] categoryIds, string gameName = "");
     Task<GameRoom?> JoinGameAsync(string gameCode, string playerName);
     Task<bool> SelectCategoriesAsync(string gameCode, int[] categoryIds);
     Task<bool> StartGameAsync(string gameCode);

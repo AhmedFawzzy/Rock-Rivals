@@ -17,6 +17,7 @@ public class GameRoom
 {
     public string Id { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
     public string CreatorId { get; set; } = string.Empty;
     public List<Player> Players { get; set; } = new();
     public GameStatus Status { get; set; } = GameStatus.Waiting;

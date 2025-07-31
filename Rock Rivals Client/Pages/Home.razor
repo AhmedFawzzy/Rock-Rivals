@@ -4,6 +4,7 @@
 @using Rock_Rivals_Client.Components
 @inject GameHubService GameHub
 @inject NavigationManager Navigation
+@inject HttpClient Http
 @implements IAsyncDisposable
 
 <PageTitle>Rock Rivals - Multiplayer Music Trivia</PageTitle>
@@ -25,47 +26,139 @@
     }
     else if (currentGameRoom == null)
     {
-        <!-- Main Menu -->
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <div class="card shadow">
-                    <div class="card-body">
-                        <h3 class="card-title text-center mb-4">Join the Rock Challenge</h3>
-                        
-                        <!-- Create Game -->
-                        <div class="mb-4">
-                            <h5>Create New Game</h5>
-                            <div class="input-group mb-2">
-                                <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
-                                <button @onclick="CreateGame" disabled="@(string.IsNullOrWhiteSpace(playerName))" class="btn btn-primary">
-                                    Create Game
-                                </button>
-                            </div>
+        @if (showCategorySelection)
+        {
+            <!-- Category Selection Screen -->
+            <div class="row justify-content-center">
+                <div class="col-md-8">
+                    <div class="card shadow">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="card-title text-center mb-0">
+                                <i class="bi bi-music-note-list"></i> Select Categories
+                            </h3>
                         </div>
-
-                        <hr />
-
-                        <!-- Join Game -->
-                        <div class="mb-3">
-                            <h5>Join Existing Game</h5>
-                            <div class="input-group mb-2">
-                                <input @bind="gameCode" @onkeypress="HandleKeyPress" class="form-control" placeholder="Game Code" maxlength="6" style="text-transform: uppercase" />
+                        <div class="card-body">
+                            <div class="text-center mb-4">
+                                <h5>Choose 3-6 Rock Music Categories</h5>
+                                <p class="text-muted">Select the categories for your game. Other players will join after you create the game.</p>
                             </div>
-                            <div class="input-group mb-2">
-                                <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
-                                <button @onclick="JoinGame" disabled="@(string.IsNullOrWhiteSpace(playerName) || string.IsNullOrWhiteSpace(gameCode))" class="btn btn-success">
-                                    Join Game
+
+                            <!-- Game Name Input -->
+                            <div class="mb-4">
+                                <label for="gameName" class="form-label">Game Name (Optional)</label>
+                                <input @bind="gameName" id="gameName" class="form-control" placeholder="Enter a name for your game (e.g., 'Friday Night Rock Battle')" maxlength="50" />
+                                <div class="form-text">Give your game a memorable name to help players identify it.</div>
+                            </div>
+
+                            @if (availableCategories != null)
+                            {
+                                <div class="row">
+                                    @foreach (var category in availableCategories)
+                                    {
+                                        <div class="col-md-6 mb-3">
+                                            <div class="card h-100 @(selectedCategoryIds.Contains(category.Id) ? "border-primary" : "border-light")">
+                                                <div class="card-body">
+                                                    <div class="form-check">
+                                                        <input class="form-check-input" type="checkbox" 
+                                                               id="category-@category.Id"
+                                                               @onchange="@((e) => ToggleCategory(category.Id, (bool)(e.Value ?? false)))" />
+                                                        <label class="form-check-label" for="category-@category.Id">
+                                                            <strong>@category.Name</strong><br />
+                                                            <small class="text-muted">@category.Description</small><br />
+                                                            <span class="badge bg-info">@category.QuestionCount questions</span>
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                                
+                                <div class="text-center mt-4">
+                                    <button @onclick="CreateGameWithCategories" 
+                                            disabled="@(selectedCategoryIds.Count < 3 || selectedCategoryIds.Count > 6 || string.IsNullOrWhiteSpace(playerName))"
+                                            class="btn btn-success btn-lg">
+                                        <i class="bi bi-play-circle"></i> Create Game with Selected Categories
+                                    </button>
+                                    <button @onclick="CancelCategorySelection" class="btn btn-outline-secondary btn-lg ms-2">
+                                        <i class="bi bi-arrow-left"></i> Back
+                                    </button>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-center">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading categories...</span>
+                                    </div>
+                                    <p class="mt-2">Loading categories...</p>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <!-- Main Menu -->
+            <div class="row justify-content-center">
+                <div class="col-md-6">
+                    <div class="card shadow">
+                        <div class="card-body">
+                            <h3 class="card-title text-center mb-4">Join the Rock Challenge</h3>
+                            
+                            <!-- Create Game -->
+                            <div class="mb-4">
+                                <h5>Create New Game</h5>
+                                <div class="input-group mb-2">
+                                    <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
+                                </div>
+                                <div class="input-group mb-2">
+                                    <input @bind="gameName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter game name (optional)" maxlength="50" />
+                                </div>
+                                <button @onclick="ShowCategorySelection" disabled="@(string.IsNullOrWhiteSpace(playerName))" class="btn btn-primary w-100">
+                                    <i class="bi bi-plus-circle"></i> Create New Game
                                 </button>
+                            </div>
+
+                            <hr />
+
+                            <!-- Join Game -->
+                            <div class="mb-3">
+                                <h5>Join Existing Game</h5>
+                                <div class="input-group mb-2">
+                                    <input @bind="gameCode" @onkeypress="HandleKeyPress" class="form-control" placeholder="Game Code" maxlength="6" style="text-transform: uppercase" />
+                                </div>
+                                <div class="input-group mb-2">
+                                    <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
+                                    <button @onclick="JoinGame" disabled="@(string.IsNullOrWhiteSpace(playerName) || string.IsNullOrWhiteSpace(gameCode))" class="btn btn-success w-100">
+                                        <i class="bi bi-arrow-right-circle"></i> Join Game
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
+        }
     }
     else
     {
         <!-- Game Room Interface -->
+        <div class="row">
+            <div class="col-12">
+                <div class="alert alert-info text-center">
+                    <h5><i class="bi bi-info-circle"></i> Game Room: @currentGameRoom.Code</h5>
+                    @if (!string.IsNullOrWhiteSpace(currentGameRoom.Name))
+                    {
+                        <h6 class="mb-2">@currentGameRoom.Name</h6>
+                    }
+                    <p class="mb-0">Share this code with other players to join the game!</p>
+                </div>
+            </div>
+        </div>
+        
         <GameRoomComponent GameRoom="currentGameRoom" CurrentPlayer="currentPlayer" GameHub="GameHub" />
     }
 
@@ -80,9 +173,13 @@
 @code {
     private string playerName = "";
     private string gameCode = "";
+    private string gameName = "";
     private string errorMessage = "";
     private GameRoom? currentGameRoom;
     private Player? currentPlayer;
+    private bool showCategorySelection = false;
+    private List<Category>? availableCategories;
+    private List<int> selectedCategoryIds = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -90,16 +187,62 @@
         {
             await GameHub.StartAsync();
             
+            // Load available categories
+            availableCategories = await Http.GetFromJsonAsync<List<Category>>("api/category");
+            
             // Subscribe to events
             GameHub.GameCreated += OnGameCreated;
             GameHub.GameJoined += OnGameJoined;
             GameHub.PlayerJoined += OnPlayerJoined;
             GameHub.PlayerLeft += OnPlayerLeft;
             GameHub.Error += OnError;
+            GameHub.GameLeft += OnGameLeft;
         }
         catch (Exception ex)
         {
             errorMessage = $"Failed to connect to game server: {ex.Message}";
+        }
+    }
+
+    private void ShowCategorySelection()
+    {
+        showCategorySelection = true;
+        StateHasChanged();
+    }
+
+    private void CancelCategorySelection()
+    {
+        showCategorySelection = false;
+        selectedCategoryIds.Clear();
+        StateHasChanged();
+    }
+
+    private void ToggleCategory(int categoryId, bool isSelected)
+    {
+        if (isSelected)
+        {
+            if (selectedCategoryIds.Count < 6 && !selectedCategoryIds.Contains(categoryId))
+            {
+                selectedCategoryIds.Add(categoryId);
+            }
+        }
+        else
+        {
+            selectedCategoryIds.Remove(categoryId);
+        }
+        StateHasChanged();
+    }
+
+    private async Task CreateGameWithCategories()
+    {
+        try
+        {
+            errorMessage = "";
+            await GameHub.CreateGameWithCategoriesAsync(playerName, selectedCategoryIds.ToArray(), gameName);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to create game: {ex.Message}";
         }
     }
 
@@ -108,7 +251,7 @@
         try
         {
             errorMessage = "";
-            await GameHub.CreateGameAsync(playerName);
+            await GameHub.CreateGameAsync(playerName, gameName);
         }
         catch (Exception ex)
         {
@@ -158,6 +301,7 @@
     {
         currentGameRoom = GameHub.CurrentGameRoom;
         currentPlayer = player;
+        // Trigger a UI update to load selected categories
         InvokeAsync(StateHasChanged);
     }
 
@@ -195,6 +339,13 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private void OnGameLeft()
+    {
+        currentGameRoom = null;
+        currentPlayer = null;
+        InvokeAsync(StateHasChanged);
+    }
+
     public async ValueTask DisposeAsync()
     {
         // Unsubscribe from events
@@ -203,5 +354,6 @@
         GameHub.PlayerJoined -= OnPlayerJoined;
         GameHub.PlayerLeft -= OnPlayerLeft;
         GameHub.Error -= OnError;
+        GameHub.GameLeft -= OnGameLeft;
     }
 }

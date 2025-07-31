@@ -16,14 +16,42 @@ public class GameService : IGameService
         _playerService = playerService;
     }
 
-    public async Task<GameRoom> CreateGameAsync(string creatorName)
+    public async Task<GameRoom> CreateGameAsync(string creatorName, string gameName = "")
     {
         var gameCode = GenerateUniqueGameCode();
         var gameRoom = new GameRoom
         {
             Code = gameCode,
+            Name = string.IsNullOrWhiteSpace(gameName) ? $"Rock Rivals Game {gameCode}" : gameName.Trim(),
             Status = GameStatus.Waiting,
             CreatedAt = DateTime.UtcNow
+        };
+
+        // Create the creator player
+        var creator = await _playerService.CreatePlayerAsync(creatorName, gameCode, true);
+        gameRoom.CreatorId = creator.Id;
+        gameRoom.Players.Add(creator);
+
+        _storage.AddGameRoom(gameRoom);
+        return gameRoom;
+    }
+
+    public async Task<GameRoom> CreateGameWithCategoriesAsync(string creatorName, int[] categoryIds, string gameName = "")
+    {
+        // Validate category selection (3-6 categories)
+        if (categoryIds.Length < 3 || categoryIds.Length > 6)
+        {
+            throw new ArgumentException("Must select between 3 and 6 categories");
+        }
+
+        var gameCode = GenerateUniqueGameCode();
+        var gameRoom = new GameRoom
+        {
+            Code = gameCode,
+            Name = string.IsNullOrWhiteSpace(gameName) ? $"Rock Rivals Game {gameCode}" : gameName.Trim(),
+            Status = GameStatus.Waiting,
+            CreatedAt = DateTime.UtcNow,
+            SelectedCategories = categoryIds.ToList()
         };
 
         // Create the creator player
