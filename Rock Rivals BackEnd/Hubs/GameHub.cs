@@ -355,13 +355,27 @@ public class GameHub : Hub
 
             _storage.UpdateGameRoom(gameRoom);
 
-            // Notify that player answered (but don't reveal if correct/incorrect or what they answered)
-            await Clients.Group(gameCode).SendAsync("PlayerAnswered", new
+            // Send clear message to all players about the answer result
+            if (isCorrect)
             {
-                PlayerId = player.Id,
-                PlayerName = player.Name,
-                IsCorrect = isCorrect // Only reveal if they got it correct
-            });
+                await Clients.Group(gameCode).SendAsync("PlayerAnswered", new
+                {
+                    PlayerId = player.Id,
+                    PlayerName = player.Name,
+                    IsCorrect = true,
+                    Message = $"{player.Name} answered correctly! ✓"
+                });
+            }
+            else
+            {
+                await Clients.Group(gameCode).SendAsync("PlayerAnswered", new
+                {
+                    PlayerId = player.Id,
+                    PlayerName = player.Name,
+                    IsCorrect = false,
+                    Message = $"{player.Name} answered incorrectly ✗"
+                });
+            }
 
             // Check if all players have answered (if no one got it correct)
             var totalActivePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).Count();

@@ -19,7 +19,7 @@ public class GameHubService : IAsyncDisposable
     public event Action<GameRoom>? GameStarted;
     public event Action<string, int>? TurnStarted;
     public event Action<Question>? QuestionSelected;
-    public event Action<string, string, bool>? PlayerAnswered;
+    public event Action<string, string, bool, string>? PlayerAnswered;
     public event Action<object>? QuestionEnded;
     public event Action<string>? Error;
     public event Action<Player>? GameJoined;
@@ -160,7 +160,8 @@ public class GameHubService : IAsyncDisposable
             var playerId = jsonDoc.RootElement.GetProperty("playerId").GetString() ?? "";
             var playerName = jsonDoc.RootElement.GetProperty("playerName").GetString() ?? "";
             var isCorrect = jsonDoc.RootElement.GetProperty("isCorrect").GetBoolean();
-            PlayerAnswered?.Invoke(playerId, playerName, isCorrect);
+            var message = jsonDoc.RootElement.GetProperty("message").GetString() ?? "";
+            PlayerAnswered?.Invoke(playerId, playerName, isCorrect, message);
         });
 
         _hubConnection.On<object>("QuestionEnded", (results) =>

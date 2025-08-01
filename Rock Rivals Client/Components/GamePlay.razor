@@ -142,6 +142,18 @@
                 </div>
             }
 
+            @if (answerMessages.Count > 0)
+            {
+                <div class="mt-3">
+                    @foreach (var message in answerMessages)
+                    {
+                        <div class="alert alert-info alert-sm py-2 mb-2">
+                            <i class="bi bi-info-circle"></i> @message
+                        </div>
+                    }
+                </div>
+            }
+            
             @if (playersAnswered.Count > 0)
             {
                 <div class="mt-3">
@@ -236,6 +248,7 @@
     private string? currentAnsweringPlayerId = null;
     private bool isQuestionRepeated = false;
     private List<string> playersAnsweredCorrectly = new();
+    private List<string> answerMessages = new();
     private bool hasNotifiedTimeout = false;
 
     protected override void OnInitialized()
@@ -363,6 +376,7 @@
         hasAnswered = false;
         playersAnswered.Clear();
         playersAnsweredCorrectly.Clear(); // Reset correct answers
+        answerMessages.Clear(); // Clear previous answer messages
         currentAnsweringPlayerId = question.CurrentPlayerId; // First player to answer
         isQuestionRepeated = false; // Reset for new question
         hasNotifiedTimeout = false; // Reset timeout notification flag
@@ -371,7 +385,7 @@
         InvokeAsync(StateHasChanged);
     }
 
-    private void OnPlayerAnswered(string playerId, string playerName, bool isCorrect)
+    private void OnPlayerAnswered(string playerId, string playerName, bool isCorrect, string message)
     {
         if (!playersAnswered.Contains(playerName))
         {
@@ -387,6 +401,12 @@
             }
         }
         
+        // Add the message to the list of answer messages
+        if (!answerMessages.Contains(message))
+        {
+            answerMessages.Add(message);
+        }
+        
         InvokeAsync(StateHasChanged);
     }
 
@@ -397,6 +417,7 @@
         maxTime = timeLimit;
         hasAnswered = false; // Reset for the new player
         hasNotifiedTimeout = false; // Reset timeout notification flag
+        answerMessages.Clear(); // Clear previous answer messages for new player turn
         
         StartCountdown();
         InvokeAsync(StateHasChanged);
@@ -411,6 +432,7 @@
         hasAnswered = false;
         playersAnswered.Clear(); // Reset answered players for the repeated question
         playersAnsweredCorrectly.Clear(); // Reset correct answers for repeated question
+        answerMessages.Clear(); // Clear previous answer messages for repeated question
         isQuestionRepeated = true; // Mark that this is a repeated question
         hasNotifiedTimeout = false; // Reset timeout notification flag
         
