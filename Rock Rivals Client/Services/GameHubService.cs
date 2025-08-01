@@ -14,6 +14,7 @@ public class GameHubService : IAsyncDisposable
     public event Action<GameRoom>? GameCreated;
     public event Action<Player>? PlayerJoined;
     public event Action<string>? PlayerLeft;
+    public event Action<string>? PlayerDisconnected;
     public event Action<List<Category>>? CategoriesSelected;
     public event Action<GameRoom>? GameStarted;
     public event Action<string, int>? TurnStarted;
@@ -23,6 +24,7 @@ public class GameHubService : IAsyncDisposable
     public event Action<string>? Error;
     public event Action<Player>? GameJoined;
     public event Action<string, string, int>? NextPlayerTurn;
+    public event Action<object>? TurnReorganized;
     public event Action? GameLeft;
     public event Action<Question, string, int>? QuestionRepeated;
 
@@ -175,6 +177,19 @@ public class GameHubService : IAsyncDisposable
             PlayerLeft?.Invoke(playerId);
         });
 
+        _hubConnection.On<string>("PlayerDisconnected", (playerId) =>
+        {
+            if (CurrentGameRoom != null)
+            {
+                var player = CurrentGameRoom.Players.FirstOrDefault(p => p.Id == playerId);
+                if (player != null)
+                {
+                    player.Status = PlayerStatus.Disconnected;
+                }
+            }
+            PlayerDisconnected?.Invoke(playerId);
+        });
+
         _hubConnection.On<string>("Error", (message) =>
         {
             Error?.Invoke(message);
@@ -193,6 +208,11 @@ public class GameHubService : IAsyncDisposable
             var playerName = jsonDoc.RootElement.GetProperty("playerName").GetString() ?? "";
             var timeLimit = jsonDoc.RootElement.GetProperty("timeLimit").GetInt32();
             NextPlayerTurn?.Invoke(playerId, playerName, timeLimit);
+        });
+
+        _hubConnection.On<object>("TurnReorganized", (data) =>
+        {
+            TurnReorganized?.Invoke(data);
         });
 
         _hubConnection.On<object>("QuestionRepeated", (data) =>
@@ -289,6 +309,14 @@ public class GameHubService : IAsyncDisposable
         }
         CurrentPlayer = null;
         CurrentGameRoom = null;
+    }
+
+    public async Task NotifyPlayerTimeoutAsync(string gameCode)
+    {
+        if (_hubConnection is not null)
+        {
+            await _hubConnection.SendAsync("NotifyPlayerTimeout", gameCode);
+        }
     }
 
     public async ValueTask DisposeAsync()

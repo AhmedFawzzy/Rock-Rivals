@@ -37,6 +37,9 @@ public class GameHub : Hub
         {
             await _playerService.UpdatePlayerStatusAsync(player.Id, PlayerStatus.Disconnected);
             await Clients.Group(player.GameRoomId).SendAsync("PlayerDisconnected", player.Id);
+            
+            // Check if the disconnected player was in the middle of answering a question
+            await HandlePlayerDisconnectionDuringAnswering(player.GameRoomId, player.Id);
         }
         await base.OnDisconnectedAsync(exception);
     }
@@ -455,6 +458,29 @@ public class GameHub : Hub
         }
     }
 
+    public async Task NotifyPlayerTimeout(string gameCode)
+    {
+        try
+        {
+            var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
+            if (player == null) return;
+
+            var gameRoom = await _gameService.GetGameStatusAsync(gameCode);
+            if (gameRoom == null || gameRoom.GameState.CurrentQuestionId == null) return;
+
+            // Check if this player is the current answering player
+            if (gameRoom.GameState.CurrentPlayerId == player.Id)
+            {
+                _logger.LogInformation($"Player {player.Name} notified timeout for themselves");
+                await HandlePlayerTimeout(gameCode, player.Id);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError($"Error handling player timeout notification: {ex.Message}");
+        }
+    }
+
     private async Task RepeatQuestionForNextPlayer(string gameCode, Models.Game.GameRoom gameRoom, Models.Questions.QuestionCard question)
     {
         // Mark that this question is being repeated
@@ -540,5 +566,165 @@ public class GameHub : Hub
         var nextPlayerIndex = (lastAnsweredIndex + 1) % activePlayers.Count;
         
         return activePlayers[nextPlayerIndex];
+    }
+
+    private async Task HandlePlayerDisconnectionDuringAnswering(string gameCode, string disconnectedPlayerId)
+    {
+        try
+        {
+            var gameRoom = await _gameService.GetGameStatusAsync(gameCode);
+            if (gameRoom == null || gameRoom.GameState.CurrentQuestionId == null) return;
+
+            // Check if we're in the answering phase
+            if (gameRoom.GameState.CurrentPhase != TurnPhase.AnsweringQuestion) return;
+
+            // Check if the disconnected player was the current answering player
+            if (gameRoom.GameState.CurrentPlayerId == disconnectedPlayerId)
+            {
+                _logger.LogInformation($"Current answering player {disconnectedPlayerId} disconnected during answering phase");
+                
+                // Find the next available player to answer
+                var nextPlayer = GetNextAvailablePlayerToAnswer(gameRoom, disconnectedPlayerId);
+                
+                if (nextPlayer != null)
+                {
+                    // Update the current answering player
+                    gameRoom.GameState.CurrentPlayerId = nextPlayer.Id;
+                    _storage.UpdateGameRoom(gameRoom);
+
+                    // Notify all clients about the turn reorganization
+                    await Clients.Group(gameCode).SendAsync("TurnReorganized", new
+                    {
+                        PreviousPlayerId = disconnectedPlayerId,
+                        PreviousPlayerName = gameRoom.Players.FirstOrDefault(p => p.Id == disconnectedPlayerId)?.Name ?? "Unknown Player",
+                        NewPlayerId = nextPlayer.Id,
+                        NewPlayerName = nextPlayer.Name,
+                        Reason = "Player disconnected during answering",
+                        TimeLimit = 15 // Give the new player 15 seconds to answer
+                    });
+
+                    // Start a new timer for the new player
+                    _ = Task.Delay(15000).ContinueWith(async _ =>
+                    {
+                        var currentGameRoom = await _gameService.GetGameStatusAsync(gameCode);
+                        if (currentGameRoom?.GameState.CurrentQuestionId == gameRoom.GameState.CurrentQuestionId && 
+                            currentGameRoom.GameState.CurrentPlayerId == nextPlayer.Id &&
+                            !currentGameRoom.GameState.PlayersAnswered.Contains(nextPlayer.Id))
+                        {
+                            // The new player didn't answer, move to the next player
+                            await HandlePlayerTimeout(gameCode, nextPlayer.Id);
+                        }
+                    });
+                }
+                else
+                {
+                    // No more players available, end the question
+                    var question = _questionService.GetQuestionById(gameRoom.GameState.CurrentQuestionId.Value);
+                    if (question != null)
+                    {
+                        await EndQuestion(gameCode, gameRoom, question);
+                    }
+                }
+            }
+            else if (gameRoom.GameState.PlayersAnswered.Contains(disconnectedPlayerId))
+            {
+                // The disconnected player had already answered, just continue
+                _logger.LogInformation($"Player {disconnectedPlayerId} disconnected but had already answered");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError($"Error handling player disconnection during answering: {ex.Message}");
+        }
+    }
+
+    private async Task HandlePlayerTimeout(string gameCode, string timedOutPlayerId)
+    {
+        try
+        {
+            var gameRoom = await _gameService.GetGameStatusAsync(gameCode);
+            if (gameRoom == null || gameRoom.GameState.CurrentQuestionId == null) return;
+
+            // Check if this player has already been marked as timed out to prevent duplicates
+            if (gameRoom.GameState.PlayersAnswered.Contains(timedOutPlayerId))
+            {
+                _logger.LogInformation($"Player {timedOutPlayerId} already marked as answered/timed out, skipping duplicate timeout");
+                return;
+            }
+
+            // Mark the timed out player as having answered (with no answer)
+            gameRoom.GameState.PlayersAnswered.Add(timedOutPlayerId);
+            gameRoom.GameState.PlayerAnswers[timedOutPlayerId] = -1; // No answer selected
+
+            _storage.UpdateGameRoom(gameRoom);
+
+            // Find the next player to answer
+            var nextPlayer = GetNextAvailablePlayerToAnswer(gameRoom, timedOutPlayerId);
+            
+            if (nextPlayer != null)
+            {
+                // Update the current answering player
+                gameRoom.GameState.CurrentPlayerId = nextPlayer.Id;
+                _storage.UpdateGameRoom(gameRoom);
+
+                await Clients.Group(gameCode).SendAsync("NextPlayerTurn", new
+                {
+                    PlayerId = nextPlayer.Id,
+                    PlayerName = nextPlayer.Name,
+                    TimeLimit = 15,
+                    Reason = "Previous player timed out"
+                });
+
+                // Start timer for the new player
+                _ = Task.Delay(15000).ContinueWith(async _ =>
+                {
+                    var currentGameRoom = await _gameService.GetGameStatusAsync(gameCode);
+                    if (currentGameRoom?.GameState.CurrentQuestionId == gameRoom.GameState.CurrentQuestionId && 
+                        currentGameRoom.GameState.CurrentPlayerId == nextPlayer.Id &&
+                        !currentGameRoom.GameState.PlayersAnswered.Contains(nextPlayer.Id))
+                    {
+                        await HandlePlayerTimeout(gameCode, nextPlayer.Id);
+                    }
+                });
+            }
+            else
+            {
+                // No more players available, end the question
+                var question = _questionService.GetQuestionById(gameRoom.GameState.CurrentQuestionId.Value);
+                if (question != null)
+                {
+                    await EndQuestion(gameCode, gameRoom, question);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError($"Error handling player timeout: {ex.Message}");
+        }
+    }
+
+    private Models.Game.Player? GetNextAvailablePlayerToAnswer(Models.Game.GameRoom gameRoom, string currentPlayerId)
+    {
+        var activePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).OrderBy(p => p.JoinOrder).ToList();
+        if (activePlayers.Count == 0) return null;
+
+        // Find the current player's index
+        var currentIndex = activePlayers.FindIndex(p => p.Id == currentPlayerId);
+        if (currentIndex == -1) return null;
+
+        // Check all players starting from the next one
+        for (int i = 1; i <= activePlayers.Count; i++)
+        {
+            var nextIndex = (currentIndex + i) % activePlayers.Count;
+            var nextPlayer = activePlayers[nextIndex];
+            
+            // Check if this player hasn't answered yet
+            if (!gameRoom.GameState.PlayersAnswered.Contains(nextPlayer.Id))
+            {
+                return nextPlayer;
+            }
+        }
+
+        return null; // All players have answered
     }
 } 

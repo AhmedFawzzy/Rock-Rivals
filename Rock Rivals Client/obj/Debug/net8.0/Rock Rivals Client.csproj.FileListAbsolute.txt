@@ -2153,6 +2153,6 @@ D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\refint\Rock Rival
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\Rock Rivals Client.pdb
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\ref\Rock Rivals Client.dll
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-ovaw9nqbk8.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-ilzdd318pl.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-y0v70xend8.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-laqfpg1cly.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-0fvywjd39r.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-smab229a4l.gz

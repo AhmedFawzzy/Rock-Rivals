@@ -1,5 +1,6 @@
 @using Rock_Rivals_Client.Models
 @using Rock_Rivals_Client.Services
+@using System.Text.Json
 @inject HttpClient Http
 @implements IAsyncDisposable
 
@@ -235,6 +236,7 @@
     private string? currentAnsweringPlayerId = null;
     private bool isQuestionRepeated = false;
     private List<string> playersAnsweredCorrectly = new();
+    private bool hasNotifiedTimeout = false;
 
     protected override void OnInitialized()
     {
@@ -245,6 +247,8 @@
         GameHub.QuestionEnded += OnQuestionEnded;
         GameHub.NextPlayerTurn += OnNextPlayerTurn;
         GameHub.QuestionRepeated += OnQuestionRepeated;
+        GameHub.PlayerDisconnected += OnPlayerDisconnected;
+        GameHub.TurnReorganized += OnTurnReorganized;
 
         // Initialize current state
         UpdateCurrentTurn();
@@ -290,6 +294,7 @@
         {
             await GameHub.SubmitAnswerAsync(GameRoom.Code, answerIndex);
             hasAnswered = true;
+            hasNotifiedTimeout = true; // Prevent timeout notification after answering
             StateHasChanged();
         }
         catch (Exception ex)
@@ -360,6 +365,7 @@
         playersAnsweredCorrectly.Clear(); // Reset correct answers
         currentAnsweringPlayerId = question.CurrentPlayerId; // First player to answer
         isQuestionRepeated = false; // Reset for new question
+        hasNotifiedTimeout = false; // Reset timeout notification flag
         
         StartCountdown();
         InvokeAsync(StateHasChanged);
@@ -390,6 +396,7 @@
         timeRemaining = timeLimit;
         maxTime = timeLimit;
         hasAnswered = false; // Reset for the new player
+        hasNotifiedTimeout = false; // Reset timeout notification flag
         
         StartCountdown();
         InvokeAsync(StateHasChanged);
@@ -405,8 +412,48 @@
         playersAnswered.Clear(); // Reset answered players for the repeated question
         playersAnsweredCorrectly.Clear(); // Reset correct answers for repeated question
         isQuestionRepeated = true; // Mark that this is a repeated question
+        hasNotifiedTimeout = false; // Reset timeout notification flag
         
         StartCountdown();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnPlayerDisconnected(string playerId)
+    {
+        Console.WriteLine($"Player {playerId} disconnected");
+        
+        // If the disconnected player was the current answering player, notify the server
+        if (currentAnsweringPlayerId == playerId && currentPhase == "AnsweringQuestion")
+        {
+            Console.WriteLine($"Current answering player {playerId} disconnected - notifying server");
+            // The server will handle the turn reorganization automatically
+        }
+        
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnTurnReorganized(object data)
+    {
+        var json = JsonSerializer.Serialize(data);
+        var jsonDoc = JsonDocument.Parse(json);
+        var previousPlayerId = jsonDoc.RootElement.GetProperty("previousPlayerId").GetString() ?? "";
+        var previousPlayerName = jsonDoc.RootElement.GetProperty("previousPlayerName").GetString() ?? "";
+        var newPlayerId = jsonDoc.RootElement.GetProperty("newPlayerId").GetString() ?? "";
+        var newPlayerName = jsonDoc.RootElement.GetProperty("newPlayerName").GetString() ?? "";
+        var reason = jsonDoc.RootElement.GetProperty("reason").GetString() ?? "";
+        var timeLimit = jsonDoc.RootElement.GetProperty("timeLimit").GetInt32();
+        
+        Console.WriteLine($"Turn reorganized: {previousPlayerName} disconnected, {newPlayerName} is now answering. Reason: {reason}");
+        
+        // Update the current answering player
+        currentAnsweringPlayerId = newPlayerId;
+        timeRemaining = timeLimit;
+        maxTime = timeLimit;
+        hasNotifiedTimeout = false; // Reset timeout notification flag
+        
+        // Reset the countdown for the new player
+        StartCountdown();
+        
         InvokeAsync(StateHasChanged);
     }
 
@@ -450,8 +497,32 @@
         else
         {
             StopCountdown();
-            // If the current player didn't answer in time, the backend will handle it
-            // and send QuestionEnded event
+            
+            // If the current player is the one who should be answering and they haven't answered, notify timeout
+            if (currentPhase == "AnsweringQuestion" && 
+                currentAnsweringPlayerId == GameHub.CurrentPlayer?.Id && 
+                !hasAnswered && 
+                !hasNotifiedTimeout)
+            {
+                Console.WriteLine($"Player {GameHub.CurrentPlayer?.Name} timed out - notifying server");
+                hasNotifiedTimeout = true; // Prevent duplicate notifications
+                _ = NotifyPlayerTimeout();
+            }
+        }
+    }
+
+    private async Task NotifyPlayerTimeout()
+    {
+        try
+        {
+            if (GameHub.CurrentGameRoom != null)
+            {
+                await GameHub.NotifyPlayerTimeoutAsync(GameHub.CurrentGameRoom.Code);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error notifying player timeout: {ex.Message}");
         }
     }
 
@@ -465,6 +536,8 @@
         GameHub.QuestionEnded -= OnQuestionEnded;
         GameHub.NextPlayerTurn -= OnNextPlayerTurn;
         GameHub.QuestionRepeated -= OnQuestionRepeated;
+        GameHub.PlayerDisconnected -= OnPlayerDisconnected;
+        GameHub.TurnReorganized -= OnTurnReorganized;
     }
 
     private class QuestionResults
