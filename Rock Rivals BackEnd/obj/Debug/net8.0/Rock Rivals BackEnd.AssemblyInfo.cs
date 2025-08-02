@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Rock Rivals BackEnd")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+31ba38e047b673a72cad39226f567092fc641dad")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+fb5b24c886fd8a86295be815688e0a0c1f5d4e21")]
 [assembly: System.Reflection.AssemblyProductAttribute("Rock Rivals BackEnd")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Rock Rivals BackEnd")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

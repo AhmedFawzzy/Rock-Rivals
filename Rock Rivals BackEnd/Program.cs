@@ -18,7 +18,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient", policy =>
     {
-        policy.WithOrigins("https://localhost:7139", "http://localhost:5086", "https://localhost:7298", "http://localhost:5298") // Blazor client URLs
+        policy.SetIsOriginAllowed(_ => true)   // Allow all origins
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();

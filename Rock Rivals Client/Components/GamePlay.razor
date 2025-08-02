@@ -254,6 +254,7 @@
     protected override void OnInitialized()
     {
         // Subscribe to game events
+        GameHub.GameStarted += OnGameStarted;
         GameHub.TurnStarted += OnTurnStarted;
         GameHub.QuestionSelected += OnQuestionSelected;
         GameHub.PlayerAnswered += OnPlayerAnswered;
@@ -267,24 +268,58 @@
         UpdateCurrentTurn();
     }
 
+    protected override void OnParametersSet()
+    {
+        // Update current state when parameters change
+        UpdateCurrentTurn();
+    }
+
+    private void OnGameStarted(GameRoom gameRoom)
+    {
+        // Update the game room with the new state
+        GameRoom = gameRoom;
+        UpdateCurrentTurn();
+        InvokeAsync(StateHasChanged);
+    }
+
     private void UpdateCurrentTurn()
     {
+        Console.WriteLine($"UpdateCurrentTurn called. GameRoom.CurrentPlayerId: {GameRoom.CurrentPlayerId}, CurrentPlayer?.Id: {CurrentPlayer?.Id}");
+        Console.WriteLine($"GameRoom.CurrentPhase: {GameRoom.CurrentPhase}, GameRoom.Status: {GameRoom.Status}");
+        
         isMyTurn = GameRoom.CurrentPlayerId == CurrentPlayer?.Id;
         var currentPlayer = GameRoom.Players.FirstOrDefault(p => p.Id == GameRoom.CurrentPlayerId);
         currentPlayerName = currentPlayer?.Name ?? "";
         currentPhase = GameRoom.CurrentPhase;
+        
+        Console.WriteLine($"Updated state - isMyTurn: {isMyTurn}, currentPhase: {currentPhase}, currentPlayerName: {currentPlayerName}");
     }
 
     private async Task LoadQuestions(int categoryId)
     {
         try
         {
-            availableQuestions = await Http.GetFromJsonAsync<List<Question>>($"api/category/{categoryId}/questions") ?? new();
+            Console.WriteLine($"Loading questions for category {categoryId}...");
+            var response = await Http.GetAsync($"api/category/{categoryId}/questions");
+            Console.WriteLine($"Response status: {response.StatusCode}");
+            
+            if (response.IsSuccessStatusCode)
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"Response content: {content}");
+                availableQuestions = await Http.GetFromJsonAsync<List<Question>>($"api/category/{categoryId}/questions") ?? new();
+                Console.WriteLine($"Loaded {availableQuestions.Count} questions for category {categoryId}");
+            }
+            else
+            {
+                Console.WriteLine($"Failed to load questions. Status: {response.StatusCode}");
+            }
             StateHasChanged();
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Error loading questions: {ex.Message}");
+            Console.WriteLine($"Stack trace: {ex.StackTrace}");
         }
     }
 
@@ -552,6 +587,7 @@
     {
         StopCountdown();
         
+        GameHub.GameStarted -= OnGameStarted;
         GameHub.TurnStarted -= OnTurnStarted;
         GameHub.QuestionSelected -= OnQuestionSelected;
         GameHub.PlayerAnswered -= OnPlayerAnswered;

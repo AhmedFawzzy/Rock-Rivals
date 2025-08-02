@@ -2153,6 +2153,15 @@ D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\refint\Rock Rival
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\Rock Rivals Client.pdb
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\ref\Rock Rivals Client.dll
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-yyezzk9xf0.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-7af69elxxc.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-gyot2620a8.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\web.config
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\emcc-props.json
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\publish\emcc-props.json
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\publish\Rock Rivals Client.staticwebassets.endpoints.json
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\publish\wwwroot\sample-data\weather.json
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\publish\wwwroot\_framework\blazor.boot.json
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\Rock Rivals Client.staticwebassets.endpoints.json
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\wwwroot\sample-data\weather.json
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\wwwroot\_framework\blazor.boot.json
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-cscog8qzha.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-7mi6om39lk.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-fp5g0y56sx.gz
