@@ -5,7 +5,7 @@
 
 <div class="row">
     <!-- Game Info Panel -->
-    <div class="col-md-3">
+    @* <div class="col-md-3">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h5 class="mb-0"><i class="bi bi-controller"></i> Game Room</h5>
@@ -48,7 +48,7 @@
                 }
             </div>
         </div>
-    </div>
+    </div> *@
 
     <!-- Main Game Area -->
     <div class="col-md-9">
@@ -180,6 +180,7 @@
     [Parameter] public GameRoom GameRoom { get; set; } = new();
     [Parameter] public Player? CurrentPlayer { get; set; }
     [Parameter] public GameHubService GameHub { get; set; } = null!;
+    [Parameter] public EventCallback<GameRoom> OnGameStartedEvent { get; set; }
 
     private List<Category> selectedCategories = new();
     private Question? currentQuestion;
@@ -245,6 +246,8 @@
         try
         {
             await GameHub.StartGameAsync(GameRoom.Code);
+            GameRoom.Status = GameStatus.InProgress;
+            await OnGameStartedEvent.InvokeAsync(GameRoom);
         }
         catch (Exception ex)
         {

@@ -8,7 +8,7 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 // Configure HTTP client for API calls
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri("https://localhost:7298/") });
+builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri("https://gameback.runasp.net/") });
 
 // Register GameHub service for SignalR communication
 builder.Services.AddScoped<GameHubService>();

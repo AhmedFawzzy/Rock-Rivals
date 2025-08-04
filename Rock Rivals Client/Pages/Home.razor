@@ -146,20 +146,23 @@
     else
     {
         <!-- Game Room Interface -->
-        <div class="row">
-            <div class="col-12">
-                <div class="alert alert-info text-center">
-                    <h5><i class="bi bi-info-circle"></i> Game Room: @currentGameRoom.Code</h5>
-                    @if (!string.IsNullOrWhiteSpace(currentGameRoom.Name))
-                    {
-                        <h6 class="mb-2">@currentGameRoom.Name</h6>
-                    }
-                    <p class="mb-0">Share this code with other players to join the game!</p>
+        @if (currentGameRoom.Status != GameStatus.InProgress)
+        {
+            <div class="row">
+                <div class="col-12">
+                    <div class="alert alert-info text-center">
+                        <h5><i class="bi bi-info-circle"></i> Game Room: @currentGameRoom.Code</h5>
+                        @if (!string.IsNullOrWhiteSpace(currentGameRoom.Name))
+                        {
+                            <h6 class="mb-2">@currentGameRoom.Name</h6>
+                        }
+                        <p class="mb-0">Share this code with other players to join the game!</p>
+                    </div>
                 </div>
             </div>
-        </div>
+        }
         
-        <GameRoomComponent GameRoom="currentGameRoom" CurrentPlayer="currentPlayer" GameHub="GameHub" />
+        <GameRoomComponent GameRoom="currentGameRoom" CurrentPlayer="currentPlayer" GameHub="GameHub" OnGameStartedEvent="OnGameStarted" />
     }
 
     @if (!string.IsNullOrEmpty(errorMessage))
@@ -204,6 +207,12 @@
         }
     }
 
+    private void OnGameStarted(GameRoom gameRoom)
+    {
+        Console.WriteLine($"Home.razor: OnGameStarted called for game room: {gameRoom.Code}");
+        currentGameRoom = gameRoom;
+        InvokeAsync(StateHasChanged);
+    }
     private void ShowCategorySelection()
     {
         showCategorySelection = true;

@@ -12,6 +12,7 @@ public class Question
     public int CorrectAnswerIndex { get; set; }
     public bool IsUsed { get; set; } = false;
     public string CurrentPlayerId { get; set; } = string.Empty;
+    public int Points { get; set; } = 100; // Points for this question
 }
 
 public class Answer

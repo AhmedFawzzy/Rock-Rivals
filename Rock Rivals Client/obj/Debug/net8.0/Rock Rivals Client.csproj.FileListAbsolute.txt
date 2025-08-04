@@ -2162,6 +2162,6 @@ D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\publish\w
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\Rock Rivals Client.staticwebassets.endpoints.json
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\wwwroot\sample-data\weather.json
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\bin\Debug\net8.0\publish\wwwroot\_framework\blazor.boot.json
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-cscog8qzha.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-7mi6om39lk.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-fp5g0y56sx.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-qxnxjw7lf1.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-w5iubxma5d.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-otiap7zesu.gz
