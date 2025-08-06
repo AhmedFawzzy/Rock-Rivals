@@ -12,7 +12,6 @@ public static class QuestionsData
             Id = 1,
             CategoryId = 1,
             Question = "Which band released the album 'Led Zeppelin IV' in 1971?",
-            Points = 150, // Higher points for classic rock knowledge
             Answers = new List<Answer>
             {
                 new Answer { Id = 1, Text = "Deep Purple", IsCorrect = false },
@@ -27,7 +26,6 @@ public static class QuestionsData
             Id = 2,
             CategoryId = 1,
             Question = "What year was Pink Floyd's 'Dark Side of the Moon' released?",
-            Points = 200, // High points for specific year knowledge
             Answers = new List<Answer>
             {
                 new Answer { Id = 5, Text = "1972", IsCorrect = false },
@@ -42,7 +40,6 @@ public static class QuestionsData
             Id = 3,
             CategoryId = 1,
             Question = "Who was the lead vocalist of Queen?",
-            Points = 75, // Lower points for well-known fact
             Answers = new List<Answer>
             {
                 new Answer { Id = 9, Text = "David Bowie", IsCorrect = false },

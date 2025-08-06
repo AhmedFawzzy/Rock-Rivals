@@ -75,7 +75,6 @@ public class CategoryController : ControllerBase
                 Id = q.Id,
                 CategoryId = q.CategoryId,
                 Question = q.Question,
-                Points = q.Points,
                 Answers = q.Answers.Select((a, index) => new AnswerDto
                 {
                     Index = index,

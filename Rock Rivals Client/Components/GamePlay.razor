@@ -4,57 +4,20 @@
 @inject HttpClient Http
 @implements IAsyncDisposable
 
-    <div class="card">
-        <!-- Answer Result Notifications - Always Visible -->
-        <div class="card-header bg-light border-bottom">
-            <div class="text-center">
-                <small class="text-muted mb-2">Debug: Phase=@currentPhase, Messages=@answerMessages.Count</small>
-                @if (answerMessages.Count > 0)
-                {
-                    @foreach (var message in answerMessages.TakeLast(3))
-                    {
-                        <div class="alert @(GetAlertClass(message)) py-2 mb-2">
-                            <i class="bi @(GetAlertIcon(message)) me-2"></i>
-                            <strong>@message</strong>
-                        </div>
-                    }
-                }
-                else
-                {
-                    <div class="alert alert-info py-2 mb-2">
-                        <i class="bi bi-info-circle me-2"></i>
-                        <strong>No messages yet. Waiting for answers...</strong>
-                    </div>
-                }
-            </div>
-        </div>
-        
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h4>Rock Rivals - In Progress</h4>
-            <div class="d-flex align-items-center">
-                <!-- Player Scores -->
-                <div class="me-3">
-                    <small class="text-muted">Scores:</small>
-                    @foreach (var player in GameRoom.Players.OrderByDescending(p => p.Score).Take(3))
-                    {
-                        <span class="badge @(player.Id == CurrentPlayer?.Id ? "bg-primary" : "bg-secondary") me-1">
-                            @player.Name: @player.Score
-                        </span>
-                    }
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h4>Rock Rivals - In Progress</h4>
+        @if (timeRemaining > 0)
+        {
+            <div class="text-end">
+                <div class="progress" style="width: 200px;">
+                    <div class="progress-bar @(timeRemaining <= 10 ? "bg-danger" : "bg-primary")" 
+                         style="width: @(((float)timeRemaining / maxTime) * 100)%"></div>
                 </div>
-                
-                @if (timeRemaining > 0)
-                {
-                    <div class="text-end">
-                        <div class="progress" style="width: 200px;">
-                            <div class="progress-bar @(timeRemaining <= 10 ? "bg-danger" : "bg-primary")" 
-                                 style="width: @(((float)timeRemaining / maxTime) * 100)%"></div>
-                        </div>
-                        <small>@timeRemaining seconds</small>
-                    </div>
-                }
+                <small>@timeRemaining seconds</small>
             </div>
-        </div>
+        }
+    </div>
     <div class="card-body">
         @if (currentPhase == "SelectingQuestion")
         {
@@ -89,23 +52,14 @@
                 @if (availableQuestions.Count > 0)
                 {
                     <hr />
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="mb-0">Choose Your Question:</h5>
-                        <small class="text-muted">
-                            <i class="bi bi-info-circle"></i> 
-                            Questions have different point values - choose wisely!
-                        </small>
-                    </div>
+                    <h5>Choose Your Question:</h5>
                     <div class="row">
                         @foreach (var question in availableQuestions.Take(6))
                         {
                             <div class="col-md-6 mb-2">
                                 <button @onclick="() => SelectQuestion(question.Id)" 
                                         class="btn btn-outline-secondary text-start w-100">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <span class="text-start">@question.QuestionText</span>
-                                        <span class="badge bg-primary ms-2">@question.Points pts</span>
-                                    </div>
+                                    @question.QuestionText
                                 </button>
                             </div>
                         }
@@ -177,40 +131,14 @@
 
             @if (hasAnswered)
             {
-                <div class="alert alert-success text-center mt-4">
-                    <i class="bi bi-check-circle-fill"></i> <strong>Answer submitted!</strong> Waiting for results...
-                </div>
-            }
-            else if (CanAnswerQuestion())
-            {
-                <div class="alert alert-primary text-center mt-4">
-                    <div class="d-flex align-items-center justify-content-center">
-                        <i class="bi bi-person-check-fill me-2"></i>
-                        <div>
-                            <strong>🎯 It's your turn to answer!</strong>
-                            <div class="mt-1">
-                                <small class="text-muted">
-                                    Time remaining: <span class="fw-bold @(timeRemaining <= 5 ? "text-danger" : "text-white")">@timeRemaining seconds</span>
-                                </small>
-                            </div>
-                        </div>
-                    </div>
+                <div class="alert alert-info text-center mt-4">
+                    <i class="bi bi-check-circle-fill"></i> Answer submitted! Waiting for results...
                 </div>
             }
             else if (!CanAnswerQuestion())
             {
                 <div class="alert alert-warning text-center mt-4">
-                    <div class="d-flex align-items-center justify-content-center">
-                        <i class="bi bi-clock me-2"></i>
-                        <div>
-                            <strong>Waiting for @GetCurrentAnsweringPlayerName() to answer...</strong>
-                            <div class="mt-1">
-                                <small class="text-muted">
-                                    Time remaining: <span class="fw-bold @(timeRemaining <= 5 ? "text-danger" : "text-primary")">@timeRemaining seconds</span>
-                                </small>
-                            </div>
-                        </div>
-                    </div>
+                    <i class="bi bi-clock"></i> Waiting for @GetCurrentAnsweringPlayerName() to answer...
                 </div>
             }
 
@@ -219,25 +147,8 @@
                 <div class="mt-3">
                     @foreach (var message in answerMessages)
                     {
-                        <div class="alert @(GetAlertClass(message)) py-3 mb-3">
-                            <div class="d-flex align-items-center">
-                                <i class="bi @(GetAlertIcon(message)) me-2"></i>
-                                <div>
-                                    <strong>@message</strong>
-                                    @if (currentAnsweringPlayerId != null && !hasAnswered)
-                                    {
-                                        <div class="mt-1">
-                                            <small class="text-muted">
-                                                <i class="bi bi-clock"></i> 
-                                                Next turn: <span class="fw-bold text-primary">@GetCurrentAnsweringPlayerName()</span>
-                                            </small>
-                                            <small class="text-muted">
-                                                @currentPhaseResult
-                                            </small>
-                                        </div>
-                                    }
-                                </div>
-                            </div>
+                        <div class="alert alert-info alert-sm py-2 mb-2">
+                            <i class="bi bi-info-circle"></i> @message
                         </div>
                     }
                 </div>
@@ -339,7 +250,6 @@
     private List<string> playersAnsweredCorrectly = new();
     private List<string> answerMessages = new();
     private bool hasNotifiedTimeout = false;
-    private string currentPhaseResult = "";
 
     protected override void OnInitialized()
     {
@@ -353,7 +263,6 @@
         GameHub.QuestionRepeated += OnQuestionRepeated;
         GameHub.PlayerDisconnected += OnPlayerDisconnected;
         GameHub.TurnReorganized += OnTurnReorganized;
-        currentPhaseResult = "";
 
         // Initialize current state
         UpdateCurrentTurn();
@@ -361,17 +270,12 @@
 
     protected override void OnParametersSet()
     {
-        currentPhaseResult = "";
-        Console.WriteLine($"OnParametersSet called. GameRoom: {GameRoom?.Code}, CurrentPlayer: {CurrentPlayer?.Name}");
-        Console.WriteLine($"GameRoom.CurrentPhase: {GameRoom?.CurrentPhase}, GameRoom.Status: {GameRoom?.Status}");
-        
         // Update current state when parameters change
         UpdateCurrentTurn();
     }
 
     private void OnGameStarted(GameRoom gameRoom)
     {
-        currentPhaseResult = "";
         // Update the game room with the new state
         GameRoom = gameRoom;
         UpdateCurrentTurn();
@@ -382,25 +286,11 @@
     {
         Console.WriteLine($"UpdateCurrentTurn called. GameRoom.CurrentPlayerId: {GameRoom.CurrentPlayerId}, CurrentPlayer?.Id: {CurrentPlayer?.Id}");
         Console.WriteLine($"GameRoom.CurrentPhase: {GameRoom.CurrentPhase}, GameRoom.Status: {GameRoom.Status}");
-        Console.WriteLine($"GameRoom.CurrentPhase type: {GameRoom.CurrentPhase?.GetType()}");
         
         isMyTurn = GameRoom.CurrentPlayerId == CurrentPlayer?.Id;
         var currentPlayer = GameRoom.Players.FirstOrDefault(p => p.Id == GameRoom.CurrentPlayerId);
         currentPlayerName = currentPlayer?.Name ?? "";
-        
-        // Handle both string and enum types for CurrentPhase
-        if (GameRoom.CurrentPhase is string phaseString)
-        {
-            currentPhase = phaseString;
-        }
-        else if (GameRoom.CurrentPhase != null)
-        {
-            currentPhase = GameRoom.CurrentPhase.ToString();
-        }
-        else
-        {
-            currentPhase = "";
-        }
+        currentPhase = GameRoom.CurrentPhase;
         
         Console.WriteLine($"Updated state - isMyTurn: {isMyTurn}, currentPhase: {currentPhase}, currentPlayerName: {currentPlayerName}");
     }
@@ -466,27 +356,6 @@
         return GameRoom.Players.FirstOrDefault(p => p.Id == playerId)?.Name ?? "Unknown";
     }
 
-    private string GetAlertClass(string message)
-    {
-        return message.Contains("answered correctly") ? "alert-success" : "alert-danger";
-    }
-
-    private string GetAlertIcon(string message)
-    {
-        return message.Contains("answered correctly") ? "bi-check-circle-fill" : "bi-x-circle-fill";
-    }
-
-    private void UpdatePlayerScore(string playerId, string playerName, int points)
-    {
-        // Update the player's score in the GameRoom
-        var player = GameRoom.Players.FirstOrDefault(p => p.Id == playerId);
-        if (player != null)
-        {
-            player.Score += points;
-            Console.WriteLine($"Updated {playerName}'s score: {player.Score} (+{points})");
-        }
-    }
-
     private bool IsCurrentPlayerTurn()
     {
         return CurrentQuestion?.CurrentPlayerId == CurrentPlayer?.Id;
@@ -547,18 +416,12 @@
         isQuestionRepeated = false; // Reset for new question
         hasNotifiedTimeout = false; // Reset timeout notification flag
         
-        // Add a message indicating who is answering first
-        string firstAnswerMessage = $"🎯 {GetPlayerName(question.CurrentPlayerId)} is answering first!";
-        answerMessages.Add(firstAnswerMessage);
-        
         StartCountdown();
         InvokeAsync(StateHasChanged);
     }
 
     private void OnPlayerAnswered(string playerId, string playerName, bool isCorrect, string message)
     {
-        Console.WriteLine($"OnPlayerAnswered called: Player={playerName}, IsCorrect={isCorrect}, Message={message}");
-        
         if (!playersAnswered.Contains(playerName))
         {
             playersAnswered.Add(playerName);
@@ -571,35 +434,15 @@
             {
                 playersAnsweredCorrectly.Add(playerName);
             }
-            
-            // Get the question points from the current question
-            int questionPoints = CurrentQuestion?.Points ?? 100;
-            
-            // Update player score immediately for correct answers
-            UpdatePlayerScore(playerId, playerName, questionPoints);
         }
         
-        // Create a more detailed message with points info
-        string detailedMessage = isCorrect 
-            ? $"🎉 {playerName} answered correctly! ✓ (+{(CurrentQuestion?.Points ?? 100)} points)" 
-            : $"❌ {playerName} answered incorrectly ✗";
-
-        currentPhaseResult = detailedMessage;
-        
-        Console.WriteLine($"Adding detailed message: {detailedMessage}");
-        
-        // Add the detailed message to the list of answer messages
-        if (!answerMessages.Contains(detailedMessage))
+        // Add the message to the list of answer messages
+        if (!answerMessages.Contains(message))
         {
-            answerMessages.Add(detailedMessage);
-            Console.WriteLine($"Message added. Total messages: {answerMessages.Count}");
+            answerMessages.Add(message);
         }
         
-        // Force UI update
-        InvokeAsync(() => {
-            StateHasChanged();
-            Console.WriteLine($"StateHasChanged called. Messages count: {answerMessages.Count}");
-        });
+        InvokeAsync(StateHasChanged);
     }
 
     private void OnNextPlayerTurn(string playerId, string playerName, int timeLimit)
@@ -610,10 +453,6 @@
         hasAnswered = false; // Reset for the new player
         hasNotifiedTimeout = false; // Reset timeout notification flag
         answerMessages.Clear(); // Clear previous answer messages for new player turn
-        
-        // Add a message indicating the turn change
-        string turnMessage = $"🔄 Turn changed! {playerName} is now answering...";
-        answerMessages.Add(turnMessage);
         
         StartCountdown();
         InvokeAsync(StateHasChanged);
@@ -631,10 +470,6 @@
         answerMessages.Clear(); // Clear previous answer messages for repeated question
         isQuestionRepeated = true; // Mark that this is a repeated question
         hasNotifiedTimeout = false; // Reset timeout notification flag
-        
-        // Add a message indicating the question is repeated
-        string repeatMessage = $"🔄 Question repeated! All players answered incorrectly. {playerName} gets another chance!";
-        answerMessages.Add(repeatMessage);
         
         StartCountdown();
         InvokeAsync(StateHasChanged);
@@ -686,20 +521,6 @@
             var json = System.Text.Json.JsonSerializer.Serialize(results);
             questionResults = System.Text.Json.JsonSerializer.Deserialize<QuestionResults>(json, 
                 new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            
-            // Update all player scores from the server response
-            if (questionResults?.UpdatedScores != null)
-            {
-                foreach (var scoreUpdate in questionResults.UpdatedScores)
-                {
-                    var player = GameRoom.Players.FirstOrDefault(p => p.Id == scoreUpdate.PlayerId);
-                    if (player != null)
-                    {
-                        player.Score = scoreUpdate.Score;
-                        Console.WriteLine($"Updated {scoreUpdate.PlayerName}'s score to {scoreUpdate.Score}");
-                    }
-                }
-            }
             
             showResults = true;
             StopCountdown();

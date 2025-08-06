@@ -265,7 +265,6 @@ public class GameHub : Hub
             {
                 Id = question.Id,
                 Question = question.Question,
-                Points = question.Points,
                 Answers = question.Answers.Select((a, index) => new { Index = index, Text = a.Text }).ToList(),
                 CurrentPlayerId = player.Id
             };
@@ -342,8 +341,8 @@ public class GameHub : Hub
             // Award points if correct
             if (isCorrect)
             {
-                await _playerService.UpdatePlayerScoreAsync(player.Id, question.Points);
-                _logger.LogInformation($"Player {player.Name} answered correctly and earned {question.Points} points");
+                await _playerService.UpdatePlayerScoreAsync(player.Id, 100);
+                _logger.LogInformation($"Player {player.Name} answered correctly and earned 100 points");
                 
                 // End question immediately on correct answer
                 await EndQuestion(gameCode, gameRoom, question);

@@ -8,7 +8,7 @@ namespace Rock_Rivals_Client.Services;
 public class GameHubService : IAsyncDisposable
 {
     private HubConnection? _hubConnection;
-    private readonly string _hubUrl = "https://gameback.runasp.net/gamehub"; // Backend URL
+    private readonly string _hubUrl = "https://localhost:7298/gamehub"; // Backend URL
 
     // Events
     public event Action<GameRoom>? GameCreated;
@@ -26,10 +26,9 @@ public class GameHubService : IAsyncDisposable
     public event Action<string, string, int>? NextPlayerTurn;
     public event Action<object>? TurnReorganized;
     public event Action? GameLeft;
-            public event Action<Question, string, int>? QuestionRepeated;
-        public event Action<string, string, int>? ScoreUpdated; // PlayerId, PlayerName, NewScore
+    public event Action<Question, string, int>? QuestionRepeated;
 
-        public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
+    public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
     
     public Player? CurrentPlayer { get; private set; }
     public GameRoom? CurrentGameRoom { get; private set; }
@@ -148,7 +147,6 @@ public class GameHubService : IAsyncDisposable
             {
                 Id = jsonDoc.RootElement.GetProperty("id").GetInt32(),
                 QuestionText = jsonDoc.RootElement.GetProperty("question").GetString() ?? "",
-                Points = jsonDoc.RootElement.GetProperty("points").GetInt32(),
                 Answers = JsonSerializer.Deserialize<List<Answer>>(jsonDoc.RootElement.GetProperty("answers").GetRawText(), options) ?? new(),
                 CurrentPlayerId = jsonDoc.RootElement.GetProperty("currentPlayerId").GetString() ?? ""
             };
