@@ -6,6 +6,8 @@ public class QuestionDto
     public int CategoryId { get; set; }
     public string Question { get; set; } = string.Empty;
     public List<AnswerDto> Answers { get; set; } = new();
+    public int Points { get; set; } = 100;
+    public bool IsUsed { get; set; } = false;
 }
 
 public class AnswerDto

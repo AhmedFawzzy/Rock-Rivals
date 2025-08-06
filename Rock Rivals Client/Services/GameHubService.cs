@@ -17,7 +17,7 @@ public class GameHubService : IAsyncDisposable
     public event Action<string>? PlayerDisconnected;
     public event Action<List<Category>>? CategoriesSelected;
     public event Action<GameRoom>? GameStarted;
-    public event Action<string, int>? TurnStarted;
+    public event Action<string, int, bool, string>? TurnStarted;
     public event Action<Question>? QuestionSelected;
     public event Action<string, string, bool, string>? PlayerAnswered;
     public event Action<object>? QuestionEnded;
@@ -135,7 +135,9 @@ public class GameHubService : IAsyncDisposable
             var jsonDoc = JsonDocument.Parse(json);
             var currentPlayerId = jsonDoc.RootElement.GetProperty("currentPlayerId").GetString();
             var timeLimit = jsonDoc.RootElement.GetProperty("timeLimit").GetInt32();
-            TurnStarted?.Invoke(currentPlayerId ?? "", timeLimit);
+            var playerContinues = jsonDoc.RootElement.TryGetProperty("playerContinues", out var playerContinuesElement) ? playerContinuesElement.GetBoolean() : false;
+            var continuingPlayerName = jsonDoc.RootElement.TryGetProperty("continuingPlayerName", out var continuingPlayerNameElement) ? continuingPlayerNameElement.GetString() : "";
+            TurnStarted?.Invoke(currentPlayerId ?? "", timeLimit, playerContinues, continuingPlayerName ?? "");
         });
 
         _hubConnection.On<object>("QuestionSelected", (data) =>

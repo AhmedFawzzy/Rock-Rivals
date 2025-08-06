@@ -19,7 +19,8 @@ public static class QuestionsData
                 new Answer { Id = 3, Text = "Black Sabbath", IsCorrect = false },
                 new Answer { Id = 4, Text = "Pink Floyd", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 100
         },
         new QuestionCard
         {
@@ -33,7 +34,8 @@ public static class QuestionsData
                 new Answer { Id = 7, Text = "1974", IsCorrect = false },
                 new Answer { Id = 8, Text = "1975", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 150
         },
         new QuestionCard
         {
@@ -47,7 +49,8 @@ public static class QuestionsData
                 new Answer { Id = 11, Text = "Robert Plant", IsCorrect = false },
                 new Answer { Id = 12, Text = "Mick Jagger", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 200
         },
         new QuestionCard
         {
@@ -61,7 +64,8 @@ public static class QuestionsData
                 new Answer { Id = 15, Text = "Money", IsCorrect = false },
                 new Answer { Id = 16, Text = "Time", IsCorrect = false }
             },
-            CorrectAnswerIndex = 0
+            CorrectAnswerIndex = 0,
+            Points = 250
         },
         new QuestionCard
         {
@@ -75,7 +79,8 @@ public static class QuestionsData
                 new Answer { Id = 19, Text = "Tusk", IsCorrect = false },
                 new Answer { Id = 20, Text = "Mystery to Me", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 100
         },
         new QuestionCard
         {
@@ -89,7 +94,8 @@ public static class QuestionsData
                 new Answer { Id = 23, Text = "The Doobie Brothers", IsCorrect = false },
                 new Answer { Id = 24, Text = "America", IsCorrect = false }
             },
-            CorrectAnswerIndex = 0
+            CorrectAnswerIndex = 0,
+            Points = 150
         },
         new QuestionCard
         {
@@ -103,7 +109,8 @@ public static class QuestionsData
                 new Answer { Id = 27, Text = "Neil Peart", IsCorrect = false },
                 new Answer { Id = 28, Text = "Ginger Baker", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 300
         },
         new QuestionCard
         {
@@ -117,7 +124,8 @@ public static class QuestionsData
                 new Answer { Id = 31, Text = "Houses of the Holy", IsCorrect = false },
                 new Answer { Id = 32, Text = "Physical Graffiti", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 150
         },
         new QuestionCard
         {
@@ -131,7 +139,8 @@ public static class QuestionsData
                 new Answer { Id = 35, Text = "Master of Reality", IsCorrect = false },
                 new Answer { Id = 36, Text = "Vol. 4", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 200
         },
         new QuestionCard
         {
@@ -145,7 +154,8 @@ public static class QuestionsData
                 new Answer { Id = 39, Text = "The Yes Album", IsCorrect = false },
                 new Answer { Id = 40, Text = "Tales from Topographic Oceans", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 350
         },
 
         // Metallica Category (ID: 2)
@@ -161,7 +171,8 @@ public static class QuestionsData
                 new Answer { Id = 43, Text = "Master of Puppets", IsCorrect = false },
                 new Answer { Id = 44, Text = "And Justice for All", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 150
         },
         new QuestionCard
         {
@@ -175,7 +186,8 @@ public static class QuestionsData
                 new Answer { Id = 47, Text = "Gary Holt", IsCorrect = false },
                 new Answer { Id = 48, Text = "Alex Skolnick", IsCorrect = false }
             },
-            CorrectAnswerIndex = 0
+            CorrectAnswerIndex = 0,
+            Points = 250
         },
         new QuestionCard
         {
@@ -189,7 +201,8 @@ public static class QuestionsData
                 new Answer { Id = 51, Text = "Load", IsCorrect = false },
                 new Answer { Id = 52, Text = "Reload", IsCorrect = false }
             },
-            CorrectAnswerIndex = 1
+            CorrectAnswerIndex = 1,
+            Points = 100
         },
         new QuestionCard
         {

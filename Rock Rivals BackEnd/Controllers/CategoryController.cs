@@ -65,7 +65,7 @@ public class CategoryController : ControllerBase
     }
 
     [HttpGet("{categoryId}/questions")]
-    public async Task<ActionResult<List<QuestionDto>>> GetCategoryQuestions(int categoryId)
+    public async Task<ActionResult<List<QuestionDto>>> GetCategoryQuestions(int categoryId, [FromQuery] string? gameCode = null)
     {
         try
         {
@@ -79,7 +79,9 @@ public class CategoryController : ControllerBase
                 {
                     Index = index,
                     Text = a.Text
-                }).ToList()
+                }).ToList(),
+                Points = q.Points,
+                IsUsed = !string.IsNullOrEmpty(gameCode) && _questionService.IsQuestionUsed(q.Id, gameCode)
             }).ToList();
 
             return await Task.FromResult(Ok(questionDtos));

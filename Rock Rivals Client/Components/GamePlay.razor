@@ -6,7 +6,19 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h4>Rock Rivals - In Progress</h4>
+        <div>
+            <h4 class="mb-0">Rock Rivals - In Progress</h4>
+            <!-- Player Scores -->
+            <div class="mt-2">
+                <small class="text-muted">Scores:</small>
+                @foreach (var player in GameRoom.Players.OrderByDescending(p => p.Score).Take(3))
+                {
+                    <span class="badge @(player.Id == CurrentPlayer?.Id ? "bg-primary" : "bg-secondary") me-1">
+                        @player.Name: @player.Score
+                    </span>
+                }
+            </div>
+        </div>
         @if (timeRemaining > 0)
         {
             <div class="text-end">
@@ -52,18 +64,64 @@
                 @if (availableQuestions.Count > 0)
                 {
                     <hr />
-                    <h5>Choose Your Question:</h5>
-                    <div class="row">
-                        @foreach (var question in availableQuestions.Take(6))
-                        {
-                            <div class="col-md-6 mb-2">
-                                <button @onclick="() => SelectQuestion(question.Id)" 
-                                        class="btn btn-outline-secondary text-start w-100">
-                                    @question.QuestionText
-                                </button>
-                            </div>
-                        }
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h5 class="mb-0">Choose Your Question:</h5>
+                            @{
+                                var availableCount = availableQuestions.Count(q => !q.IsUsed);
+                                var usedCount = availableQuestions.Count(q => q.IsUsed);
+                            }
+                            <small class="text-muted">
+                                @availableCount available, @usedCount used
+                            </small>
+                        </div>
+                        <small class="text-muted">
+                            <i class="bi bi-info-circle"></i> 
+                            Questions have different point values - choose wisely!
+                        </small>
                     </div>
+                    
+                    @if (availableCount == 0)
+                    {
+                        <div class="alert alert-warning text-center">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <strong>All questions in this category have been used!</strong>
+                            <br />
+                            <small class="text-muted">Try selecting a different category.</small>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="row">
+                            @foreach (var question in availableQuestions.Take(6))
+                            {
+                                <div class="col-md-6 mb-2">
+                                    @if (question.IsUsed)
+                                    {
+                                        <button disabled class="btn btn-outline-secondary text-start w-100 opacity-50">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="text-start text-muted">
+                                                    <i class="bi bi-check-circle-fill text-success me-1"></i>
+                                                    @question.QuestionText
+                                                </span>
+                                                <span class="badge bg-secondary ms-2">Used</span>
+                                            </div>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button @onclick="() => SelectQuestion(question.Id)" 
+                                                class="btn btn-outline-secondary text-start w-100">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="text-start">@question.QuestionText</span>
+                                                <span class="badge bg-primary ms-2">@question.Points pts</span>
+                                            </div>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
                 }
             }
             else
@@ -83,14 +141,7 @@
             <div class="text-center mb-4">
                 <h3>🎤 Time to Answer! 🎤</h3>
                 <p class="text-muted">Selected by: @GetPlayerName(CurrentQuestion.CurrentPlayerId)</p>
-                @if (isQuestionRepeated)
-                {
-                    <div class="alert alert-warning">
-                        <i class="bi bi-arrow-clockwise"></i> 
-                        <strong>Question Repeated!</strong> All players answered incorrectly. 
-                        The question goes back to @GetCurrentAnsweringPlayerName() (original question selector)!
-                    </div>
-                }
+
             </div>
 
             <div class="card bg-light">
@@ -188,6 +239,26 @@
             <div class="card">
                 <div class="card-body">
                     <h5>@questionResults.Question</h5>
+                    
+                    @if (questionResults.NoOneAnsweredCorrectly)
+                    {
+                        <div class="alert alert-warning text-center mb-3">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <strong>No one answered correctly!</strong>
+                            <br />
+                            <small class="text-muted">Moving to next question...</small>
+                        </div>
+                    }
+                    else if (questionResults.PlayerContinues)
+                    {
+                        <div class="alert alert-success text-center mb-3">
+                            <i class="bi bi-lightning-charge"></i>
+                            <strong>@questionResults.ContinuingPlayerName is on a hot streak! 🔥</strong>
+                            <br />
+                            <small class="text-muted">They get to continue answering questions!</small>
+                        </div>
+                    }
+                    
                     <p class="text-success">
                         <strong>Correct Answer: @questionResults.CorrectAnswer</strong>
                     </p>
@@ -227,6 +298,16 @@
     </div>
 </div>
 
+<!-- Simple Answer Notification Below Card -->
+@if (!string.IsNullOrEmpty(latestAnswerMessage))
+{
+    <div class="mt-3">
+        <div class="alert @(GetAnswerMessageClass(latestAnswerMessage)) text-center py-2">
+            <strong>@latestAnswerMessage</strong>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter] public GameRoom GameRoom { get; set; } = new();
     [Parameter] public Player? CurrentPlayer { get; set; }
@@ -246,10 +327,10 @@
     private QuestionResults? questionResults;
     private System.Threading.Timer? countdownTimer;
     private string? currentAnsweringPlayerId = null;
-    private bool isQuestionRepeated = false;
     private List<string> playersAnsweredCorrectly = new();
     private List<string> answerMessages = new();
     private bool hasNotifiedTimeout = false;
+    private string latestAnswerMessage = "";
 
     protected override void OnInitialized()
     {
@@ -260,7 +341,6 @@
         GameHub.PlayerAnswered += OnPlayerAnswered;
         GameHub.QuestionEnded += OnQuestionEnded;
         GameHub.NextPlayerTurn += OnNextPlayerTurn;
-        GameHub.QuestionRepeated += OnQuestionRepeated;
         GameHub.PlayerDisconnected += OnPlayerDisconnected;
         GameHub.TurnReorganized += OnTurnReorganized;
 
@@ -300,14 +380,20 @@
         try
         {
             Console.WriteLine($"Loading questions for category {categoryId}...");
-            var response = await Http.GetAsync($"api/category/{categoryId}/questions");
+            var url = $"api/category/{categoryId}/questions";
+            if (!string.IsNullOrEmpty(GameRoom.Code))
+            {
+                url += $"?gameCode={GameRoom.Code}";
+            }
+            
+            var response = await Http.GetAsync(url);
             Console.WriteLine($"Response status: {response.StatusCode}");
             
             if (response.IsSuccessStatusCode)
             {
                 var content = await response.Content.ReadAsStringAsync();
                 Console.WriteLine($"Response content: {content}");
-                availableQuestions = await Http.GetFromJsonAsync<List<Question>>($"api/category/{categoryId}/questions") ?? new();
+                availableQuestions = await Http.GetFromJsonAsync<List<Question>>(url) ?? new();
                 Console.WriteLine($"Loaded {availableQuestions.Count} questions for category {categoryId}");
             }
             else
@@ -328,7 +414,14 @@
         try
         {
             await GameHub.SelectQuestionAsync(GameRoom.Code, questionId);
-            availableQuestions.Clear();
+            
+            // Mark the selected question as used in the local list
+            var selectedQuestion = availableQuestions.FirstOrDefault(q => q.Id == questionId);
+            if (selectedQuestion != null)
+            {
+                selectedQuestion.IsUsed = true;
+                StateHasChanged(); // Update UI to show the question as used
+            }
         }
         catch (Exception ex)
         {
@@ -354,6 +447,22 @@
     private string GetPlayerName(string playerId)
     {
         return GameRoom.Players.FirstOrDefault(p => p.Id == playerId)?.Name ?? "Unknown";
+    }
+
+    private string GetAnswerMessageClass(string message)
+    {
+        if (message.Contains("answered correctly") || message.Contains("✓"))
+        {
+            return "alert-success";
+        }
+        else if (message.Contains("answered incorrectly") || message.Contains("✗"))
+        {
+            return "alert-danger";
+        }
+        else
+        {
+            return "alert-info";
+        }
     }
 
     private bool IsCurrentPlayerTurn()
@@ -385,7 +494,7 @@
         return GetPlayerName(CurrentQuestion?.CurrentPlayerId ?? "");
     }
 
-    private void OnTurnStarted(string currentPlayerId, int timeLimit)
+    private void OnTurnStarted(string currentPlayerId, int timeLimit, bool playerContinues = false, string continuingPlayerName = "")
     {
         isMyTurn = currentPlayerId == CurrentPlayer?.Id;
         var currentPlayer = GameRoom.Players.FirstOrDefault(p => p.Id == currentPlayerId);
@@ -397,6 +506,13 @@
         playersAnswered.Clear();
         showResults = false;
         questionResults = null;
+        latestAnswerMessage = ""; // Clear the latest answer message for new turn
+
+        // If a player is continuing their streak, show a special message
+        if (playerContinues && !string.IsNullOrEmpty(continuingPlayerName))
+        {
+            latestAnswerMessage = $"🎉 {continuingPlayerName} continues their streak! 🔥";
+        }
 
         StartCountdown();
         InvokeAsync(StateHasChanged);
@@ -412,8 +528,8 @@
         playersAnswered.Clear();
         playersAnsweredCorrectly.Clear(); // Reset correct answers
         answerMessages.Clear(); // Clear previous answer messages
+        latestAnswerMessage = ""; // Clear the latest answer message
         currentAnsweringPlayerId = question.CurrentPlayerId; // First player to answer
-        isQuestionRepeated = false; // Reset for new question
         hasNotifiedTimeout = false; // Reset timeout notification flag
         
         StartCountdown();
@@ -442,6 +558,30 @@
             answerMessages.Add(message);
         }
         
+        // Create a simple message for display below the card
+        string simpleMessage;
+        if (isCorrect)
+        {
+            simpleMessage = $"🎉 {playerName} answered correctly! ✓";
+            if (CurrentQuestion?.Points != null && CurrentQuestion.Points > 0)
+            {
+                simpleMessage += $" (+{CurrentQuestion.Points} points)";
+            }
+        }
+        else
+        {
+            simpleMessage = $"❌ {playerName} answered incorrectly ✗";
+        }
+        
+        latestAnswerMessage = simpleMessage;
+        
+        // Clear the message after 3 seconds
+        _ = Task.Delay(3000).ContinueWith(_ =>
+        {
+            latestAnswerMessage = "";
+            InvokeAsync(StateHasChanged);
+        });
+        
         InvokeAsync(StateHasChanged);
     }
 
@@ -458,22 +598,7 @@
         InvokeAsync(StateHasChanged);
     }
 
-    private void OnQuestionRepeated(Question question, string playerName, int repeatCount)
-    {
-        CurrentQuestion = question;
-        currentAnsweringPlayerId = question.CurrentPlayerId;
-        timeRemaining = 15; // 15 seconds for repeated questions
-        maxTime = 15;
-        hasAnswered = false;
-        playersAnswered.Clear(); // Reset answered players for the repeated question
-        playersAnsweredCorrectly.Clear(); // Reset correct answers for repeated question
-        answerMessages.Clear(); // Clear previous answer messages for repeated question
-        isQuestionRepeated = true; // Mark that this is a repeated question
-        hasNotifiedTimeout = false; // Reset timeout notification flag
-        
-        StartCountdown();
-        InvokeAsync(StateHasChanged);
-    }
+
 
     private void OnPlayerDisconnected(string playerId)
     {
@@ -521,6 +646,20 @@
             var json = System.Text.Json.JsonSerializer.Serialize(results);
             questionResults = System.Text.Json.JsonSerializer.Deserialize<QuestionResults>(json, 
                 new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            
+            // Update player scores in the GameRoom
+            if (questionResults?.UpdatedScores != null)
+            {
+                foreach (var scoreUpdate in questionResults.UpdatedScores)
+                {
+                    var player = GameRoom.Players.FirstOrDefault(p => p.Id == scoreUpdate.PlayerId);
+                    if (player != null)
+                    {
+                        player.Score = scoreUpdate.Score;
+                        Console.WriteLine($"Updated {scoreUpdate.PlayerName}'s score to {scoreUpdate.Score}");
+                    }
+                }
+            }
             
             showResults = true;
             StopCountdown();
@@ -593,7 +732,6 @@
         GameHub.PlayerAnswered -= OnPlayerAnswered;
         GameHub.QuestionEnded -= OnQuestionEnded;
         GameHub.NextPlayerTurn -= OnNextPlayerTurn;
-        GameHub.QuestionRepeated -= OnQuestionRepeated;
         GameHub.PlayerDisconnected -= OnPlayerDisconnected;
         GameHub.TurnReorganized -= OnTurnReorganized;
     }
@@ -605,8 +743,9 @@
         public string CorrectAnswer { get; set; } = "";
         public List<PlayerAnswer> PlayerAnswers { get; set; } = new();
         public List<PlayerScore> UpdatedScores { get; set; } = new();
-        public bool WasRepeated { get; set; } = false;
-        public int RepeatCount { get; set; } = 0;
+        public bool NoOneAnsweredCorrectly { get; set; } = false;
+        public bool PlayerContinues { get; set; } = false;
+        public string ContinuingPlayerName { get; set; } = "";
     }
 
     private class PlayerAnswer
