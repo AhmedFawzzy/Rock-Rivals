@@ -1,0 +1,19 @@
+namespace Rock_Rivals_Client.Models;
+
+public class QuestionCard
+{
+    public int Id { get; set; }
+    public int CategoryId { get; set; }
+    public string Question { get; set; } = string.Empty;
+    public List<Answer> Answers { get; set; } = new();
+    public int CorrectAnswerIndex { get; set; }
+    public bool IsUsed { get; set; } = false;
+    public int Points { get; set; } = 100; // Default points value
+}
+
+//public class Answer
+//{
+//    public int Id { get; set; }
+//    public string Text { get; set; } = string.Empty;
+//    public bool IsCorrect { get; set; } = false;
+//}

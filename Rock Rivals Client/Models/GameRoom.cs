@@ -27,4 +27,6 @@ public class GameRoom
     public string? CurrentPlayerId { get; set; }
     public string CurrentPhase { get; set; } = string.Empty;
     public GameMode Mode { get; set; } = GameMode.TurnMode;
+    public int MaxPlayers { get; set; } = 4;
+    public bool IsPublic { get; set; } = true;
 } 

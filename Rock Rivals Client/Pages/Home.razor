@@ -2,7 +2,10 @@
 @using Rock_Rivals_Client.Services
 @using Rock_Rivals_Client.Models
 @using Rock_Rivals_Client.Components
+@using System.Text.Json
 @inject GameHubService GameHub
+@inject ReconnectionService ReconnectionService
+@inject AuthService AuthService
 @inject NavigationManager Navigation
 @inject HttpClient Http
 @implements IAsyncDisposable
@@ -26,7 +29,72 @@
     }
     else if (currentGameRoom == null)
     {
-        @if (showCategorySelection)
+        @if (checkingForActiveGame)
+        {
+            <!-- Checking for Active Games -->
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Checking for active games...</span>
+                </div>
+                <p class="mt-2">Checking for active games...</p>
+            </div>
+        }
+        else if (activeGameInfo != null)
+        {
+            <!-- Active Game Found - Reconnection Options -->
+            <div class="row justify-content-center">
+                <div class="col-md-8">
+                    <div class="card shadow border-warning">
+                        <div class="card-header bg-warning text-dark">
+                            <h3 class="card-title text-center mb-0">
+                                <i class="bi bi-arrow-clockwise"></i> Active Game Found
+                            </h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="text-center mb-4">
+                                <h5>You have an active game!</h5>
+                                <p class="text-muted">You can reconnect to your previous game or start a new one.</p>
+                                <small class="text-info">Player ID: @selectedPlayerId</small>
+                            </div>
+
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6 class="card-title">Game Details</h6>
+                                    <p><strong>Game Code:</strong> @activeGameInfo.GameCode</p>
+                                    <p><strong>Game Title:</strong> @activeGameInfo.GameTitle</p>
+                                    <p><strong>Status:</strong> 
+                                        @if (activeGameInfo.GameStatus == 1)
+                                        {
+                                            <span class="badge bg-warning">Waiting</span>
+                                        }
+                                        else if (activeGameInfo.GameStatus == 2)
+                                        {
+                                            <span class="badge bg-success">In Progress</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">@activeGameInfo.GameStatus</span>
+                                        }
+                                    </p>
+                                    <p><strong>Player:</strong> @activeGameInfo.Player.PlayerName</p>
+                                    <p><strong>Points:</strong> @activeGameInfo.Player.Points</p>
+                                </div>
+                            </div>
+
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                                <button class="btn btn-success btn-lg" @onclick="() => ReconnectToGameAsync(selectedPlayerId)">
+                                    <i class="bi bi-arrow-clockwise"></i> Reconnect as @activeGameInfo.Player.PlayerName
+                                </button>
+                                <button class="btn btn-outline-secondary btn-lg" @onclick="() => { activeGameInfo = null; selectedPlayerId = string.Empty; }">
+                                    <i class="bi bi-plus-circle"></i> Start New Game
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (showCategorySelection)
         {
             <!-- Category Selection Screen -->
             <div class="row justify-content-center">
@@ -48,6 +116,37 @@
                                 <label for="gameName" class="form-label">Game Name (Optional)</label>
                                 <input @bind="gameName" id="gameName" class="form-control" placeholder="Enter a name for your game (e.g., 'Friday Night Rock Battle')" maxlength="50" />
                                 <div class="form-text">Give your game a memorable name to help players identify it.</div>
+                            </div>
+
+                            <!-- Game Settings -->
+                            <div class="row mb-4">
+                                <div class="col-md-6">
+                                    <label for="maxPlayers" class="form-label">Max Players</label>
+                                    <select @bind="maxPlayers" id="maxPlayers" class="form-select">
+                                        <option value="2">2 Players</option>
+                                        <option value="3">3 Players</option>
+                                        <option value="4" selected>4 Players</option>
+                                    </select>
+                                    <div class="form-text">Choose how many players can join this game.</div>
+                                </div>
+                                @* <div class="col-md-6">
+                                    <label class="form-label">Room Visibility</label>
+                                    <div class="d-flex gap-3 mt-2">
+                                        <div class="form-check">
+                                            <input @onchange="@(() => isPublic = true)" type="radio" checked="@isPublic" class="form-check-input" id="publicRoom" name="roomVisibility" />
+                                            <label class="form-check-label" for="publicRoom">
+                                                <i class="bi bi-globe"></i> Public
+                                            </label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input @onchange="@(() => isPublic = false)" type="radio" checked="@(!isPublic)" class="form-check-input" id="privateRoom" name="roomVisibility" />
+                                            <label class="form-check-label" for="privateRoom">
+                                                <i class="bi bi-lock"></i> Private
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="form-text">Public rooms can be discovered by others, private rooms require the game code.</div>
+                                </div> *@
                             </div>
 
                             @if (availableCategories != null)
@@ -76,11 +175,14 @@
                                 
                                 <div class="text-center mt-4">
                                     <button @onclick="CreateGameWithCategories" 
-                                            disabled="@(selectedCategoryIds.Count < 3 || selectedCategoryIds.Count > 6 || string.IsNullOrWhiteSpace(playerName))"
+                                            disabled="@(string.IsNullOrWhiteSpace(playerName) || isLoading)"
                                             class="btn btn-success btn-lg">
-                                        <i class="bi bi-play-circle"></i> Create Game with Selected Categories
+                                        <i class="bi bi-play-circle"></i> 
+                                        @(isLoading ? "Creating..." : "Create Game with Selected Categories")
                                     </button>
-                                    <button @onclick="CancelCategorySelection" class="btn btn-outline-secondary btn-lg ms-2">
+                                    <button @onclick="CancelCategorySelection" 
+                                            disabled="@isLoading"
+                                            class="btn btn-outline-secondary btn-lg ms-2">
                                         <i class="bi bi-arrow-left"></i> Back
                                     </button>
                                 </div>
@@ -117,9 +219,15 @@
                                 <div class="input-group mb-2">
                                     <input @bind="gameName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter game name (optional)" maxlength="50" />
                                 </div>
-                                <button @onclick="ShowCategorySelection" disabled="@(string.IsNullOrWhiteSpace(playerName))" class="btn btn-primary w-100">
+                                
+                                <button @onclick="ShowCategorySelection" 
+                                        disabled="@(string.IsNullOrWhiteSpace(playerName) || isLoading)" 
+                                        class="btn btn-primary w-100">
                                     <i class="bi bi-plus-circle"></i> Create New Game
                                 </button>
+                                <small class="text-muted mt-2 d-block text-center">
+                                    <i class="bi bi-info-circle"></i> Customize players & privacy in the next step
+                                </small>
                             </div>
 
                             <hr />
@@ -132,8 +240,11 @@
                                 </div>
                                 <div class="input-group mb-2">
                                     <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
-                                    <button @onclick="JoinGame" disabled="@(string.IsNullOrWhiteSpace(playerName) || string.IsNullOrWhiteSpace(gameCode))" class="btn btn-success w-100">
-                                        <i class="bi bi-arrow-right-circle"></i> Join Game
+                                    <button @onclick="JoinGame" 
+                                            disabled="@(string.IsNullOrWhiteSpace(playerName) || string.IsNullOrWhiteSpace(gameCode) || isLoading)" 
+                                            class="btn btn-success w-100">
+                                        <i class="bi bi-arrow-right-circle"></i> 
+                                        @(isLoading ? "Joining..." : "Join Game")
                                     </button>
                                 </div>
                             </div>
@@ -146,18 +257,25 @@
     else
     {
         <!-- Game Room Interface -->
-        <div class="row">
-            <div class="col-12">
-                <div class="alert alert-info text-center">
-                    <h5><i class="bi bi-info-circle"></i> Game Room: @currentGameRoom.Code</h5>
-                    @if (!string.IsNullOrWhiteSpace(currentGameRoom.Name))
-                    {
-                        <h6 class="mb-2">@currentGameRoom.Name</h6>
-                    }
-                    <p class="mb-0">Share this code with other players to join the game!</p>
+        @if (currentGameRoom.Status == GameStatus.Waiting)
+        {
+            <div class="row">
+                <div class="col-12">
+                    <div class="alert alert-info text-center">
+                        <h5><i class="bi bi-info-circle"></i> Game Room: @currentGameRoom.Code</h5>
+                        @if (!string.IsNullOrWhiteSpace(currentGameRoom.Name))
+                        {
+                            <h6 class="mb-2">@currentGameRoom.Name</h6>
+                        }
+                        <p class="mb-0">Share this code with other players to join the game!</p>
+                    </div>
                 </div>
             </div>
-        </div>
+        }
+        else if (currentGameRoom.Status == GameStatus.InProgress)
+        {
+            <!-- Game notifications will appear here as temporary alerts -->
+        }
         
         <GameRoomComponent GameRoom="currentGameRoom" CurrentPlayer="currentPlayer" GameHub="GameHub" />
     }
@@ -168,6 +286,48 @@
             <i class="bi bi-exclamation-triangle-fill"></i> @errorMessage
         </div>
     }
+    
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success mt-3" role="alert">
+            <i class="bi bi-check-circle-fill"></i> @successMessage
+        </div>
+    }
+
+    <!-- Connection Status Indicator -->
+    @if (!isConnected || isReconnecting)
+    {
+        <div class="alert @(isReconnecting ? "alert-warning" : "alert-danger") mt-3" role="alert">
+            <div class="d-flex align-items-center">
+                @if (isReconnecting)
+                {
+                    <div class="spinner-border spinner-border-sm me-2" role="status">
+                        <span class="visually-hidden">Reconnecting...</span>
+                    </div>
+                    <span><i class="bi bi-wifi"></i> Reconnecting to server...</span>
+                }
+                else
+                {
+                    <span><i class="bi bi-wifi-off"></i> Connection lost. Trying to reconnect...</span>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Temporary Game Notifications -->
+    @if (gameNotifications.Count > 0)
+    {
+        <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050;">
+            @foreach (var notification in gameNotifications)
+            {
+                <div class="alert alert-@GetNotificationAlertType(notification.Type) alert-dismissible fade show" role="alert" style="min-width: 300px;">
+                    <i class="bi @GetMessageIcon(notification.Type)"></i>
+                    <span class="ms-2">@notification.Text</span>
+                    <button type="button" class="btn-close" @onclick="() => RemoveNotification(notification.Id)"></button>
+                </div>
+            }
+        </div>
+    }
 </div>
 
 @code {
@@ -175,11 +335,39 @@
     private string gameCode = "";
     private string gameName = "";
     private string errorMessage = "";
+    private string successMessage = "";
+    private bool isLoading = false;
     private GameRoom? currentGameRoom;
     private Player? currentPlayer;
     private bool showCategorySelection = false;
     private List<Category>? availableCategories;
     private List<int> selectedCategoryIds = new();
+    private int maxPlayers = 4;
+    private bool isPublic = false;
+    private List<GameNotification> gameNotifications = new();
+    private bool isConnected = true;
+    private bool isReconnecting = false;
+    private bool checkingForActiveGame = false;
+    private ActiveGameInfo? activeGameInfo;
+    private ReconnectInfo? reconnectInfo;
+    private string selectedPlayerId = "";
+
+    public class GameNotification
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString();
+        public string Text { get; set; } = "";
+        public GameMessageType Type { get; set; } = GameMessageType.Info;
+        public DateTime Timestamp { get; set; } = DateTime.Now;
+    }
+
+    public enum GameMessageType
+    {
+        Info,
+        Success,
+        Warning,
+        Error,
+        GameEvent
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -190,13 +378,30 @@
             // Load available categories
             availableCategories = await Http.GetFromJsonAsync<List<Category>>("api/category");
             
+            // Check for active games using predefined player IDs
+            await CheckForActiveGamesAsync();
+            
             // Subscribe to events
+            GameHub.ConnectionStateChanged += OnConnectionStateChanged;
             GameHub.GameCreated += OnGameCreated;
             GameHub.GameJoined += OnGameJoined;
             GameHub.PlayerJoined += OnPlayerJoined;
             GameHub.PlayerLeft += OnPlayerLeft;
+            GameHub.PlayerDisconnected += OnPlayerDisconnected;
+            GameHub.GameRoomUpdated += OnGameRoomUpdated;
+            GameHub.GameStarted += OnGameStarted;
+            GameHub.TurnStarted += OnTurnStarted;
+            GameHub.QuestionSelected += OnQuestionSelected;
+            GameHub.PlayerAnswered += OnPlayerAnswered;
+            GameHub.QuestionEnded += OnQuestionEnded;
+            GameHub.NextPlayerTurn += OnNextPlayerTurn;
+            GameHub.PlayerTimedOut += OnPlayerTimedOut;
+            GameHub.GameEnded += OnGameEnded;
             GameHub.Error += OnError;
             GameHub.GameLeft += OnGameLeft;
+            
+            // Check for saved game state and attempt reconnection
+            await GameHub.CheckAndReconnectAsync();
         }
         catch (Exception ex)
         {
@@ -207,6 +412,9 @@
     private void ShowCategorySelection()
     {
         showCategorySelection = true;
+        // Reset to default values when showing category selection
+        maxPlayers = 4;
+        isPublic = false;
         StateHasChanged();
     }
 
@@ -235,40 +443,72 @@
 
     private async Task CreateGameWithCategories()
     {
+        if (isLoading) return;
+        
         try
         {
+            isLoading = true;
             errorMessage = "";
-            await GameHub.CreateGameWithCategoriesAsync(playerName, selectedCategoryIds.ToArray(), gameName);
+            StateHasChanged();
+            
+            // Let the backend handle all validation
+            await GameHub.CreateGameWithCategoriesAsync(playerName, selectedCategoryIds.ToArray(), gameName, maxPlayers, isPublic);
         }
         catch (Exception ex)
         {
             errorMessage = $"Failed to create game: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
         }
     }
 
     private async Task CreateGame()
     {
+        if (isLoading) return;
+        
         try
         {
+            isLoading = true;
             errorMessage = "";
-            await GameHub.CreateGameAsync(playerName, gameName);
+            StateHasChanged();
+            
+            // Use default values for quick game creation (4 players, public room)
+            await GameHub.CreateGameAsync(playerName, gameName, 4, true);
         }
         catch (Exception ex)
         {
             errorMessage = $"Failed to create game: {ex.Message}";
         }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
     }
 
     private async Task JoinGame()
     {
+        if (isLoading) return;
+        
         try
         {
+            isLoading = true;
             errorMessage = "";
+            StateHasChanged();
+            
             await GameHub.JoinGameAsync(gameCode.ToUpper(), playerName);
         }
         catch (Exception ex)
         {
             errorMessage = $"Failed to join game: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
         }
     }
 
@@ -305,6 +545,112 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private void OnGameStarted(GameRoom gameRoom)
+    {
+        Console.WriteLine($"Home.razor: OnGameStarted called. Game status: {gameRoom.Status}");
+        
+        // Update the current game room with the server's version
+        currentGameRoom = gameRoom;
+        
+        // Add temporary notification
+        AddGameNotification("🎮 Game started! Good luck to all players!", GameMessageType.Success);
+    }
+
+    private void OnTurnStarted(string playerId, int timeLimit, bool playerContinues, string continuingPlayerName)
+    {
+        if (currentGameRoom != null)
+        {
+            var player = currentGameRoom.Players.FirstOrDefault(p => p.Id == playerId);
+            if (player != null)
+            {
+                if (playerContinues && !string.IsNullOrEmpty(continuingPlayerName))
+                {
+                    AddGameNotification($"🎯 {continuingPlayerName} continues their turn", GameMessageType.GameEvent);
+                }
+                else
+                {
+                    AddGameNotification($"🎯 {player.Name}'s turn started", GameMessageType.GameEvent);
+                }
+            }
+        }
+    }
+
+    private void OnQuestionSelected(Question question)
+    {
+        AddGameNotification($"❓ Question selected: {question.QuestionText}", GameMessageType.GameEvent);
+    }
+
+    private void OnPlayerAnswered(string playerId, string playerName, bool isCorrect, string message)
+    {
+        AddGameNotification(message, isCorrect ? GameMessageType.Success : GameMessageType.Warning);
+    }
+
+    private void OnQuestionEnded(object results)
+    {
+        AddGameNotification("📊 Question ended - showing results", GameMessageType.Info);
+    }
+
+    private void OnNextPlayerTurn(string playerId, string playerName, int timeLimit)
+    {
+        AddGameNotification($"📖 {playerName} is reading the question (5 seconds)", GameMessageType.GameEvent);
+    }
+
+    private void OnPlayerTimedOut(string gameCode, string playerId, string playerName)
+    {
+        AddGameNotification($"⏰ {playerName} timed out", GameMessageType.Warning);
+    }
+
+    private void OnGameEnded(object gameEndData)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(gameEndData);
+            var jsonDoc = JsonDocument.Parse(json);
+            
+            var gameCode = jsonDoc.RootElement.GetProperty("gameCode").GetString() ?? "";
+            var gameName = jsonDoc.RootElement.GetProperty("gameName").GetString() ?? "";
+            var totalQuestions = jsonDoc.RootElement.GetProperty("totalQuestions").GetInt32();
+            
+            // Parse winners
+            var winnersElement = jsonDoc.RootElement.GetProperty("winners");
+            var winners = new List<string>();
+            foreach (var winner in winnersElement.EnumerateArray())
+            {
+                winners.Add(winner.GetProperty("playerName").GetString() ?? "");
+            }
+            
+            // Parse final scores
+            var finalScoresElement = jsonDoc.RootElement.GetProperty("finalScores");
+            var finalScores = new List<string>();
+            foreach (var score in finalScoresElement.EnumerateArray())
+            {
+                var rank = score.GetProperty("rank").GetInt32();
+                var playerName = score.GetProperty("playerName").GetString() ?? "";
+                var playerScore = score.GetProperty("score").GetInt32();
+                finalScores.Add($"{rank}. {playerName}: {playerScore} points");
+            }
+            
+            // Show game end notification
+            var winnerText = winners.Count == 1 ? winners[0] : string.Join(" & ", winners);
+            AddGameNotification($"🏆 Game Over! Winner(s): {winnerText}", GameMessageType.Success);
+            
+            // Update game room status
+            if (currentGameRoom != null)
+            {
+                currentGameRoom.Status = GameStatus.Ended;
+            }
+            
+            InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error processing game end data: {ex.Message}");
+            AddGameNotification("Game ended!", GameMessageType.Success);
+        }
+    }
+
+
+
     private void OnPlayerJoined(Player player)
     {
         Console.WriteLine($"Home.razor: OnPlayerJoined called for player: {player.Name}");
@@ -314,6 +660,10 @@
             // The GameHubService already updated the CurrentGameRoom.Players list
             // We just need to trigger a UI update
             Console.WriteLine($"Home.razor: Triggering UI update. Current players: {currentGameRoom.Players.Count}");
+            
+            // Add game notification for all game states
+            AddGameNotification($"👋 {player.Name} joined the game", GameMessageType.GameEvent);
+            
             InvokeAsync(StateHasChanged);
         }
         else
@@ -333,9 +683,63 @@
         }
     }
 
+    private void OnPlayerDisconnected(string playerId)
+    {
+        Console.WriteLine($"Home.razor: OnPlayerDisconnected called for player ID: {playerId}");
+        
+        if (currentGameRoom != null)
+        {
+            var player = currentGameRoom.Players.FirstOrDefault(p => p.Id == playerId);
+            if (player != null)
+            {
+                currentGameRoom.Players.Remove(player);
+                Console.WriteLine($"Home.razor: Player {player.Name} disconnected and removed from currentGameRoom. Total players: {currentGameRoom.Players.Count}");
+                
+                // Add game notification for all game states
+                AddGameNotification($"🔌 {player.Name} disconnected from the game", GameMessageType.Warning);
+            }
+        }
+    }
+
+    private void OnGameRoomUpdated(GameRoom updatedGameRoom)
+    {
+        Console.WriteLine($"Home.razor: OnGameRoomUpdated called. Total players: {updatedGameRoom.Players.Count}");
+        
+        // Update the current game room with the server's version
+        currentGameRoom = updatedGameRoom;
+        
+        // Show a message if a new player joined (rejoined)
+        if (updatedGameRoom.Players.Count > (currentGameRoom?.Players.Count ?? 0))
+        {
+            var newPlayer = updatedGameRoom.Players.Last();
+            
+            // Add game notification for all game states
+            AddGameNotification($"🔄 {newPlayer.Name} rejoined the game", GameMessageType.GameEvent);
+        }
+        
+        InvokeAsync(StateHasChanged);
+    }
+
     private void OnError(string message)
     {
         errorMessage = message;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnConnectionStateChanged(bool connected)
+    {
+        isConnected = connected;
+        isReconnecting = GameHub.IsReconnecting;
+        
+        if (!connected && !isReconnecting)
+        {
+            AddGameNotification("Connection lost. Attempting to reconnect...", GameMessageType.Warning);
+        }
+        else if (connected && !isReconnecting)
+        {
+            AddGameNotification("Connection restored!", GameMessageType.Success);
+        }
+        
         InvokeAsync(StateHasChanged);
     }
 
@@ -343,17 +747,214 @@
     {
         currentGameRoom = null;
         currentPlayer = null;
+        gameNotifications.Clear(); // Clear game notifications when leaving
         InvokeAsync(StateHasChanged);
     }
 
-    public async ValueTask DisposeAsync()
+    // Game Notifications Helper Methods
+    private void AddGameNotification(string text, GameMessageType type = GameMessageType.Info)
+    {
+        var notification = new GameNotification { Text = text, Type = type, Timestamp = DateTime.Now };
+        gameNotifications.Add(notification);
+        
+        // Auto-remove notification after 7 seconds
+        _ = Task.Delay(7000).ContinueWith(_ => {
+            RemoveNotification(notification.Id);
+        });
+        
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void RemoveNotification(string notificationId)
+    {
+        var notification = gameNotifications.FirstOrDefault(n => n.Id == notificationId);
+        if (notification != null)
+        {
+            gameNotifications.Remove(notification);
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private string GetMessageIcon(GameMessageType type)
+    {
+        return type switch
+        {
+            GameMessageType.Info => "bi-info-circle",
+            GameMessageType.Success => "bi-check-circle",
+            GameMessageType.Warning => "bi-exclamation-triangle",
+            GameMessageType.Error => "bi-x-circle",
+            GameMessageType.GameEvent => "bi-controller",
+            _ => "bi-info-circle"
+        };
+    }
+
+    private string GetMessageColor(GameMessageType type)
+    {
+        return type switch
+        {
+            GameMessageType.Info => "primary",
+            GameMessageType.Success => "success",
+            GameMessageType.Warning => "warning",
+            GameMessageType.Error => "danger",
+            GameMessageType.GameEvent => "info",
+            _ => "primary"
+        };
+    }
+
+    private string GetMessageTextClass(GameMessageType type)
+    {
+        return type switch
+        {
+            GameMessageType.Info => "text-primary",
+            GameMessageType.Success => "text-success",
+            GameMessageType.Warning => "text-warning",
+            GameMessageType.Error => "text-danger",
+            GameMessageType.GameEvent => "text-info fw-bold",
+            _ => "text-primary"
+        };
+    }
+
+    private string GetNotificationAlertType(GameMessageType type)
+    {
+        return type switch
+        {
+            GameMessageType.Info => "info",
+            GameMessageType.Success => "success",
+            GameMessageType.Warning => "warning",
+            GameMessageType.Error => "danger",
+            GameMessageType.GameEvent => "primary",
+            _ => "info"
+        };
+    }
+
+    private async Task CheckForActiveGamesAsync()
+    {
+        try
+        {
+            checkingForActiveGame = true;
+            StateHasChanged();
+
+            // Check if the current authenticated user has an active game
+            var activeGame = await ReconnectionService.CheckForCurrentUserActiveGameAsync();
+            
+            if (activeGame != null)
+            {
+                // User is already in a game - show reconnection options
+                activeGameInfo = activeGame;
+                selectedPlayerId = activeGame.Player.PlayerId;
+                
+                AddGameNotification($"Found active game for {AuthService.CurrentUser?.DisplayName}: {activeGame.GameCode} - {activeGame.GameTitle}", GameMessageType.Info);
+                Console.WriteLine($"User {AuthService.CurrentUser?.DisplayName} (ID: {activeGame.Player.PlayerId}) is already in game {activeGame.GameCode}");
+            }
+            else
+            {
+                // No active game found for this user - they can start a new game
+                Console.WriteLine($"No active game found for current user: {AuthService.CurrentUser?.DisplayName}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error checking for active games: {ex.Message}");
+        }
+        finally
+        {
+            checkingForActiveGame = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ReconnectToGameAsync(string playerId)
+    {
+        try
+        {
+            Console.WriteLine($"ReconnectToGameAsync called with playerId: {playerId}");
+            AddGameNotification($"Attempting to reconnect...", GameMessageType.Info);
+            
+            reconnectInfo = await ReconnectionService.GetCurrentUserReconnectInfoAsync();
+            Console.WriteLine($"Reconnect info received: {reconnectInfo?.CanReconnect}");
+            
+            if (reconnectInfo?.CanReconnect == true)
+            {
+                // Set the selected player ID
+                selectedPlayerId = playerId;
+                
+                // Set the game code and player name for joining
+                gameCode = reconnectInfo.GameCode;
+                playerName = reconnectInfo.Player.PlayerName;
+                
+                Console.WriteLine($"Attempting to join game {gameCode} as {playerName}");
+                AddGameNotification($"Joining game {gameCode} as {playerName}...", GameMessageType.Info);
+                
+                // Call JoinGame directly without setting isLoading first
+                await JoinGameDirectly();
+                
+                AddGameNotification($"Reconnected to game {reconnectInfo.GameCode} as {reconnectInfo.Player.PlayerName}", GameMessageType.Success);
+            }
+            else
+            {
+                Console.WriteLine($"Cannot reconnect: {reconnectInfo?.Message}");
+                AddGameNotification($"Unable to reconnect to the game: {reconnectInfo?.Message}", GameMessageType.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error reconnecting to game: {ex.Message}");
+            AddGameNotification($"Error reconnecting: {ex.Message}", GameMessageType.Error);
+        }
+    }
+
+    private async Task JoinGameDirectly()
+    {
+        try
+        {
+            Console.WriteLine($"JoinGameDirectly called with gameCode: {gameCode}, playerName: {playerName}");
+            isLoading = true;
+            errorMessage = "";
+            StateHasChanged();
+            
+            Console.WriteLine($"Calling GameHub.JoinGameAsync with {gameCode.ToUpper()}, {playerName}");
+            await GameHub.JoinGameAsync(gameCode.ToUpper(), playerName);
+            Console.WriteLine("GameHub.JoinGameAsync completed successfully");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Exception in JoinGameDirectly: {ex.Message}");
+            errorMessage = $"Failed to join game: {ex.Message}";
+            AddGameNotification($"Failed to join game: {ex.Message}", GameMessageType.Error);
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void SelectPlayerId(string playerId)
+    {
+        selectedPlayerId = playerId;
+        StateHasChanged();
+    }
+
+    public ValueTask DisposeAsync()
     {
         // Unsubscribe from events
+        GameHub.ConnectionStateChanged -= OnConnectionStateChanged;
         GameHub.GameCreated -= OnGameCreated;
         GameHub.GameJoined -= OnGameJoined;
         GameHub.PlayerJoined -= OnPlayerJoined;
         GameHub.PlayerLeft -= OnPlayerLeft;
+        GameHub.PlayerDisconnected -= OnPlayerDisconnected;
+        GameHub.GameRoomUpdated -= OnGameRoomUpdated;
+        GameHub.GameStarted -= OnGameStarted;
+        GameHub.TurnStarted -= OnTurnStarted;
+        GameHub.QuestionSelected -= OnQuestionSelected;
+        GameHub.PlayerAnswered -= OnPlayerAnswered;
+        GameHub.QuestionEnded -= OnQuestionEnded;
+        GameHub.NextPlayerTurn -= OnNextPlayerTurn;
+        GameHub.PlayerTimedOut -= OnPlayerTimedOut;
+        GameHub.GameEnded -= OnGameEnded;
         GameHub.Error -= OnError;
         GameHub.GameLeft -= OnGameLeft;
+        return ValueTask.CompletedTask;
     }
 }

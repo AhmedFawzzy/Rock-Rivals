@@ -1,4 +1,6 @@
-﻿@inherits LayoutComponentBase
+﻿@using Rock_Rivals_Client.Services
+@inject AuthService AuthService
+@inherits LayoutComponentBase
 <div class="page">
     <div class="sidebar">
         <NavMenu />
@@ -6,7 +8,19 @@
 
     <main>
         <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+            @if (AuthService.IsAuthenticated)
+            {
+                <div class="d-flex align-items-center">
+                    <span class="me-3 text-muted">Welcome, @AuthService.CurrentUser?.DisplayName</span>
+                    <button class="btn btn-outline-danger btn-sm" @onclick="HandleLogout">
+                        <i class="bi bi-box-arrow-right"></i> Logout
+                    </button>
+                </div>
+            }
+            else
+            {
+                <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+            }
         </div>
 
         <article class="content px-4">
@@ -14,3 +28,19 @@
         </article>
     </main>
 </div>
+
+@code {
+    private async Task HandleLogout()
+    {
+        try
+        {
+            await AuthService.LogoutAsync();
+            // The AuthWrapper will handle showing the login form
+            // when the authentication state changes
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Logout error: {ex.Message}");
+        }
+    }
+}

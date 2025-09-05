@@ -28,12 +28,24 @@ build_property.EnableCodeStyleSeverity =
 build_metadata.AdditionalFiles.TargetPath = QXBwLnJhem9y
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/ActiveProjs/Rock-Rivals/Rock Rivals Client/Components/AuthWrapper.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xBdXRoV3JhcHBlci5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/ActiveProjs/Rock-Rivals/Rock Rivals Client/Components/GamePlay.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xHYW1lUGxheS5yYXpvcg==
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/ActiveProjs/Rock-Rivals/Rock Rivals Client/Components/GameRoomComponent.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xHYW1lUm9vbUNvbXBvbmVudC5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ActiveProjs/Rock-Rivals/Rock Rivals Client/Components/LoginComponent.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xMb2dpbkNvbXBvbmVudC5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ActiveProjs/Rock-Rivals/Rock Rivals Client/Components/RegisterComponent.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xSZWdpc3RlckNvbXBvbmVudC5yYXpvcg==
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/ActiveProjs/Rock-Rivals/Rock Rivals Client/Pages/ConnectionTest.razor]

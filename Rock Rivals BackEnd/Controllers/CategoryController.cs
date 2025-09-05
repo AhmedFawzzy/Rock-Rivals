@@ -20,16 +20,22 @@ public class CategoryController : ControllerBase
     {
         try
         {
-            var categories = _questionService.GetAllCategories();
-            var categoryDtos = categories.Select(c => new CategoryDto
-            {
-                Id = c.Id,
-                Name = c.Name,
-                Description = c.Description,
-                QuestionCount = _questionService.GetQuestionsByCategory(c.Id).Count
-            }).ToList();
+            var categories = await _questionService.GetAllCategoriesAsync();
+            var categoryDtos = new List<CategoryDto>();
 
-            return await Task.FromResult(Ok(categoryDtos));
+            foreach (var category in categories)
+            {
+                var questions = await _questionService.GetQuestionsByCategoryAsync(category.Id);
+                categoryDtos.Add(new CategoryDto
+                {
+                    Id = category.Id,
+                    Name = category.Name,
+                    Description = category.Description,
+                    QuestionCount = questions.Count
+                });
+            }
+
+            return Ok(categoryDtos);
         }
         catch (Exception ex)
         {
@@ -42,21 +48,22 @@ public class CategoryController : ControllerBase
     {
         try
         {
-            var category = _questionService.GetCategoryById(categoryId);
+            var category = await _questionService.GetCategoryByIdAsync(categoryId);
             if (category == null)
             {
                 return NotFound(new { error = "Category not found" });
             }
 
+            var questions = await _questionService.GetQuestionsByCategoryAsync(category.Id);
             var categoryDto = new CategoryDto
             {
                 Id = category.Id,
                 Name = category.Name,
                 Description = category.Description,
-                QuestionCount = _questionService.GetQuestionsByCategory(category.Id).Count
+                QuestionCount = questions.Count
             };
 
-            return await Task.FromResult(Ok(categoryDto));
+            return Ok(categoryDto);
         }
         catch (Exception ex)
         {
@@ -69,7 +76,7 @@ public class CategoryController : ControllerBase
     {
         try
         {
-            var questions = _questionService.GetQuestionsByCategory(categoryId);
+            var questions = await _questionService.GetQuestionsByCategoryAsync(categoryId);
             var questionDtos = questions.Select(q => new QuestionDto
             {
                 Id = q.Id,
@@ -84,7 +91,7 @@ public class CategoryController : ControllerBase
                 IsUsed = !string.IsNullOrEmpty(gameCode) && _questionService.IsQuestionUsed(q.Id, gameCode)
             }).ToList();
 
-            return await Task.FromResult(Ok(questionDtos));
+            return Ok(questionDtos);
         }
         catch (Exception ex)
         {
