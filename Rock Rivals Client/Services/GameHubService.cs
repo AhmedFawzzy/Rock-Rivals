@@ -313,6 +313,11 @@ public class GameHubService : IAsyncDisposable
 
         _hubConnection.On<string>("GameLeft", (message) =>
         {
+            Console.WriteLine("GameHubService: GameLeft event received from server");
+            // Clear the current game state when leaving
+            CurrentPlayer = null;
+            CurrentGameRoom = null;
+            Console.WriteLine("GameHubService: Game state cleared, invoking GameLeft event");
             GameLeft?.Invoke();
         });
 
@@ -488,8 +493,7 @@ public class GameHubService : IAsyncDisposable
         {
             await _hubConnection.SendAsync("LeaveGame", gameCode);
         }
-        CurrentPlayer = null;
-        CurrentGameRoom = null;
+        // Don't clear CurrentPlayer and CurrentGameRoom here - let the GameLeft event handle it
     }
 
     public async Task LoadCategoryQuestionsAsync(string gameCode, int categoryId)

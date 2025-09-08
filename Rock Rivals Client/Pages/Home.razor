@@ -277,7 +277,7 @@
             <!-- Game notifications will appear here as temporary alerts -->
         }
         
-        <GameRoomComponent GameRoom="currentGameRoom" CurrentPlayer="currentPlayer" GameHub="GameHub" />
+        <GameRoomComponent GameRoom="currentGameRoom" CurrentPlayer="currentPlayer" GameHub="GameHub" OnGameLeft="ClearCurrentGame" />
     }
 
     @if (!string.IsNullOrEmpty(errorMessage))
@@ -745,9 +745,27 @@
 
     private void OnGameLeft()
     {
+        Console.WriteLine("OnGameLeft: Called - clearing game state");
         currentGameRoom = null;
         currentPlayer = null;
         gameNotifications.Clear(); // Clear game notifications when leaving
+        Console.WriteLine("OnGameLeft: Game state cleared, triggering UI update");
+        
+        // Navigate back to home page
+        Navigation.NavigateTo("/");
+        
+        InvokeAsync(StateHasChanged);
+    }
+
+    // Public method to clear current game - can be called from GameRoomComponent
+    public void ClearCurrentGame()
+    {
+        Console.WriteLine("ClearCurrentGame: Called - clearing game state");
+        currentGameRoom = null;
+        currentPlayer = null;
+        gameNotifications.Clear(); // Clear game notifications when leaving
+        Console.WriteLine("ClearCurrentGame: Game state cleared, triggering UI update");
+        
         InvokeAsync(StateHasChanged);
     }
 

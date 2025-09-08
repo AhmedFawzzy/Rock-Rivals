@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "Rock Rivals Client",
   "resources": {
-    "hash": "sha256-rz4sD0zNJU1yshZcISD2MwWBXwhxKbsQSbDu9BSwy1o=",
+    "hash": "sha256-0WSl+FV8d3s38orSTAzO2q6eCSOO7hEBvb2FtuBvBfs=",
     "jsModuleNative": {
       "dotnet.native.js": "sha256-RiGT44TFZmHOY+Oqvb8o8r+BJVWex6+dPxFxrOiWvFY="
     },
@@ -223,10 +223,10 @@
       "mscorlib.wasm": "sha256-Im6xq+lOse4P/VnAyrA3hwPstV67V5dB0EwQWcjipyE=",
       "netstandard.wasm": "sha256-PK0GLtj6kQVtZPzq0FZlnSdHh7geujg80LqKdJXA4pI=",
       "System.Private.CoreLib.wasm": "sha256-gEwccs7GbRSPGmeWBOKxNroYfyM+mZ7hqbP3ki1iwX0=",
-      "Rock Rivals Client.wasm": "sha256-NhCw0LlBEfXnQFDWqRwbJuZ8qHKkCiAUvp7IJoSt13A="
+      "Rock Rivals Client.wasm": "sha256-yQDXjSgJbAg4jAii+16HRhS/3TsQLUFuj1kxxOrO7ug="
     },
     "pdb": {
-      "Rock Rivals Client.pdb": "sha256-UBkGkxWVdlfNCDX0f+Z6hYXz6Tzy6zSGrDkATrSvL/o="
+      "Rock Rivals Client.pdb": "sha256-o3OngxZoDrPsRt+LSjF/TUpjVRPxN9ASwjTPRDuqyLw="
     }
   },
   "cacheBootResources": true,

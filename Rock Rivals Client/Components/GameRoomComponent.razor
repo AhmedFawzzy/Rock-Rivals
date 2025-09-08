@@ -1,6 +1,7 @@
 @using Rock_Rivals_Client.Models
 @using Rock_Rivals_Client.Services
 @inject HttpClient Http
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
 <div class="row">
@@ -250,6 +251,7 @@
     [Parameter] public GameRoom GameRoom { get; set; } = new();
     [Parameter] public Player? CurrentPlayer { get; set; }
     [Parameter] public GameHubService GameHub { get; set; } = null!;
+    [Parameter] public Action? OnGameLeft { get; set; }
 
     private List<Category> selectedCategories = new();
 
@@ -350,12 +352,24 @@
         try
         {
             Console.WriteLine($"LeaveGame: Attempting to leave game {GameRoom.Code}");
+            Console.WriteLine($"LeaveGame: GameHub connection state: {GameHub.IsConnected}");
+            Console.WriteLine($"LeaveGame: Current player: {GameHub.CurrentPlayer?.Name}");
+            
             await GameHub.LeaveGameAsync(GameRoom.Code);
             Console.WriteLine($"LeaveGame: Successfully called LeaveGameAsync");
+            
+            // Call the OnGameLeft callback to clear the current game in Home.razor
+            Console.WriteLine($"LeaveGame: Calling OnGameLeft callback to clear current game");
+            OnGameLeft?.Invoke();
+            
+            // Navigate to home page immediately for better UX
+            Console.WriteLine($"LeaveGame: Immediately navigating to home page");
+            Navigation.NavigateTo("/");
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Error leaving game: {ex.Message}");
+            Console.WriteLine($"Stack trace: {ex.StackTrace}");
         }
     }
 
