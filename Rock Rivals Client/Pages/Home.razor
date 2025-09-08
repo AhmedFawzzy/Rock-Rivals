@@ -393,6 +393,7 @@
             GameHub.TurnStarted += OnTurnStarted;
             GameHub.QuestionSelected += OnQuestionSelected;
             GameHub.PlayerAnswered += OnPlayerAnswered;
+            GameHub.CorrectAnswerRevealed += OnCorrectAnswerRevealed;
             GameHub.QuestionEnded += OnQuestionEnded;
             GameHub.NextPlayerTurn += OnNextPlayerTurn;
             GameHub.PlayerTimedOut += OnPlayerTimedOut;
@@ -583,6 +584,26 @@
     private void OnPlayerAnswered(string playerId, string playerName, bool isCorrect, string message)
     {
         AddGameNotification(message, isCorrect ? GameMessageType.Success : GameMessageType.Warning);
+    }
+
+    private void OnCorrectAnswerRevealed(object data)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(data);
+            var jsonDoc = JsonDocument.Parse(json);
+            
+            var question = jsonDoc.RootElement.GetProperty("question").GetString() ?? "";
+            var correctAnswer = jsonDoc.RootElement.GetProperty("correctAnswer").GetString() ?? "";
+            var correctPlayerName = jsonDoc.RootElement.GetProperty("correctPlayerName").GetString() ?? "";
+            var points = jsonDoc.RootElement.GetProperty("points").GetInt32();
+            
+            AddGameNotification($"🎯 Correct Answer: {correctAnswer} (by {correctPlayerName}, +{points} points)", GameMessageType.Success);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error processing correct answer revealed: {ex.Message}");
+        }
     }
 
     private void OnQuestionEnded(object results)
@@ -967,6 +988,7 @@
         GameHub.TurnStarted -= OnTurnStarted;
         GameHub.QuestionSelected -= OnQuestionSelected;
         GameHub.PlayerAnswered -= OnPlayerAnswered;
+        GameHub.CorrectAnswerRevealed -= OnCorrectAnswerRevealed;
         GameHub.QuestionEnded -= OnQuestionEnded;
         GameHub.NextPlayerTurn -= OnNextPlayerTurn;
         GameHub.PlayerTimedOut -= OnPlayerTimedOut;

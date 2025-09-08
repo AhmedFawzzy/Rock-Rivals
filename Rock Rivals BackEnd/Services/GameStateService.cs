@@ -310,6 +310,19 @@ public class GameStateService : IGameStateService
                 : $"{player.Name} answered incorrectly ✗"
         });
 
+        // If correct answer, immediately show the correct answer to all players
+        if (isCorrect)
+        {
+            await _hubContext.Clients.Group(gameCode).SendAsync("CorrectAnswerRevealed", new
+            {
+                Question = question.Question,
+                CorrectAnswerIndex = question.CorrectAnswerIndex,
+                CorrectAnswer = question.Answers[question.CorrectAnswerIndex].Text,
+                CorrectPlayerName = player.Name,
+                Points = question.Points
+            });
+        }
+
         // Wait a moment for UI feedback
         await Task.Delay(2000);
 

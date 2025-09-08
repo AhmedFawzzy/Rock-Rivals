@@ -29,6 +29,7 @@ public class GameHubService : IAsyncDisposable
     public event Action<string, int, bool, string>? TurnStarted;
     public event Action<Question>? QuestionSelected;
     public event Action<string, string, bool, string>? PlayerAnswered;
+    public event Action<object>? CorrectAnswerRevealed;
     public event Action<object>? QuestionEnded;
     public event Action<string>? Error;
     public event Action<Player>? GameJoined;
@@ -248,6 +249,11 @@ public class GameHubService : IAsyncDisposable
             var isCorrect = jsonDoc.RootElement.GetProperty("isCorrect").GetBoolean();
             var message = jsonDoc.RootElement.GetProperty("message").GetString() ?? "";
             PlayerAnswered?.Invoke(playerId, playerName, isCorrect, message);
+        });
+
+        _hubConnection.On<object>("CorrectAnswerRevealed", (data) =>
+        {
+            CorrectAnswerRevealed?.Invoke(data);
         });
 
         _hubConnection.On<object>("QuestionEnded", (results) =>
