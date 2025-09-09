@@ -29,6 +29,7 @@ public class GameHubService : IAsyncDisposable
     public event Action<string, int, bool, string>? TurnStarted;
     public event Action<Question>? QuestionSelected;
     public event Action<string, string, bool, string>? PlayerAnswered;
+    public event Action<object>? CorrectAnswerRevealed;
     public event Action<object>? QuestionEnded;
     public event Action<string>? Error;
     public event Action<Player>? GameJoined;
@@ -250,6 +251,11 @@ public class GameHubService : IAsyncDisposable
             PlayerAnswered?.Invoke(playerId, playerName, isCorrect, message);
         });
 
+        _hubConnection.On<object>("CorrectAnswerRevealed", (data) =>
+        {
+            CorrectAnswerRevealed?.Invoke(data);
+        });
+
         _hubConnection.On<object>("QuestionEnded", (results) =>
         {
             QuestionEnded?.Invoke(results);
@@ -313,6 +319,11 @@ public class GameHubService : IAsyncDisposable
 
         _hubConnection.On<string>("GameLeft", (message) =>
         {
+            Console.WriteLine("GameHubService: GameLeft event received from server");
+            // Clear the current game state when leaving
+            CurrentPlayer = null;
+            CurrentGameRoom = null;
+            Console.WriteLine("GameHubService: Game state cleared, invoking GameLeft event");
             GameLeft?.Invoke();
         });
 
@@ -488,8 +499,7 @@ public class GameHubService : IAsyncDisposable
         {
             await _hubConnection.SendAsync("LeaveGame", gameCode);
         }
-        CurrentPlayer = null;
-        CurrentGameRoom = null;
+        // Don't clear CurrentPlayer and CurrentGameRoom here - let the GameLeft event handle it
     }
 
     public async Task LoadCategoryQuestionsAsync(string gameCode, int categoryId)
