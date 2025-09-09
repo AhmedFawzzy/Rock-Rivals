@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Rock_Rivals_BackEnd.Models.DTOs;
 using Rock_Rivals_BackEnd.Services.Interfaces;
+using System.Data;
 
 namespace Rock_Rivals_BackEnd.Controllers;
 
@@ -10,11 +11,15 @@ public class GameController : ControllerBase
 {
     private readonly IGameService _gameService;
     private readonly IPlayerService _playerService;
+    private readonly IValidationService _validationService;
+    private readonly IRockRivalsService _rockRivalsService;
 
-    public GameController(IGameService gameService, IPlayerService playerService)
+    public GameController(IGameService gameService, IPlayerService playerService, IValidationService validationService, IRockRivalsService rockRivalsService)
     {
         _gameService = gameService;
         _playerService = playerService;
+        _validationService = validationService;
+        _rockRivalsService = rockRivalsService;
     }
 
     [HttpPost("create")]
@@ -22,8 +27,36 @@ public class GameController : ControllerBase
     {
         try
         {
-            var gameRoom = await _gameService.CreateGameAsync(request.CreatorName, request.GameName);
-            var gameRoomDto = MapToGameRoomDto(gameRoom);
+            // Generate a unique creator ID
+            var creatorId = Guid.NewGuid().ToString();
+            
+            // Create game using RockRivalsService
+            var gameId = await _rockRivalsService.CreateGameAsync(creatorId, request.GameName, request.CreatorName, request.MaxPlayers);
+            
+            if (gameId == 0)
+            {
+                return BadRequest(new { error = "Failed to create game" });
+            }
+
+            // Create the creator player
+            var playerId = await _rockRivalsService.CreatePlayerAsync(gameId, request.CreatorName, creatorId, true);
+            
+            if (playerId == 0)
+            {
+                return BadRequest(new { error = "Failed to create creator player" });
+            }
+
+            // Get the created game data
+            var gameData = await _rockRivalsService.GetGameByIdAsync(gameId);
+            var playersData = await _rockRivalsService.GetPlayersByGameIdAsync(gameId);
+            
+            if (gameData.Rows.Count == 0)
+            {
+                return BadRequest(new { error = "Game not found after creation" });
+            }
+
+            // Map to GameRoomDto
+            var gameRoomDto = MapDataTableToGameRoomDto(gameData.Rows[0], playersData);
             return Ok(gameRoomDto);
         }
         catch (Exception ex)
@@ -37,7 +70,7 @@ public class GameController : ControllerBase
     {
         try
         {
-            var gameRoom = await _gameService.CreateGameWithCategoriesAsync(request.CreatorName, request.CategoryIds, request.GameName);
+            var gameRoom = await _gameService.CreateGameWithCategoriesAsync(request.CreatorName, request.CategoryIds, request.GameName, request.MaxPlayers, request.IsPublic);
             var gameRoomDto = MapToGameRoomDto(gameRoom);
             return Ok(gameRoomDto);
         }
@@ -108,10 +141,17 @@ public class GameController : ControllerBase
     }
 
     [HttpPost("{gameCode}/start")]
-    public async Task<ActionResult> StartGame(string gameCode)
+    public async Task<ActionResult> StartGame(string gameCode, [FromBody] StartGameRequest request)
     {
         try
         {
+            // Validate the request using the same validation as the hub
+            var validation = _validationService.ValidateGameStart(gameCode, request.CreatorId);
+            if (!validation.IsValid)
+            {
+                return BadRequest(new { error = $"Cannot start game: {validation.ErrorMessage}" });
+            }
+
             var success = await _gameService.StartGameAsync(gameCode);
             if (!success)
             {
@@ -158,7 +198,9 @@ public class GameController : ControllerBase
             CurrentTurn = gameRoom.CurrentTurn,
             CreatedAt = gameRoom.CreatedAt,
             CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-            CurrentPhase = gameRoom.GameState.CurrentPhase
+            CurrentPhase = gameRoom.GameState.CurrentPhase,
+            MaxPlayers = gameRoom.MaxPlayers,
+            IsPublic = gameRoom.IsPublic
         };
     }
 
@@ -172,6 +214,40 @@ public class GameController : ControllerBase
             IsCreator = player.IsCreator,
             JoinOrder = player.JoinOrder,
             Status = player.Status
+        };
+    }
+
+    private static GameRoomDto MapDataTableToGameRoomDto(DataRow gameRow, DataTable playersData)
+    {
+        var players = new List<PlayerDto>();
+        
+        foreach (DataRow playerRow in playersData.Rows)
+        {
+            players.Add(new PlayerDto
+            {
+                Id = playerRow["player_id"]?.ToString() ?? "",
+                Name = playerRow["player_name"]?.ToString() ?? "",
+                Score = Convert.ToInt32(playerRow["points"] ?? 0),
+                IsCreator = Convert.ToInt32(playerRow["is_current_turn"] ?? 0) == 1,
+                JoinOrder = Convert.ToInt32(playerRow["join_order"] ?? 0),
+                Status = (Rock_Rivals_BackEnd.Enums.PlayerStatus)(Convert.ToInt32(playerRow["player_status"] ?? 1))
+            });
+        }
+
+        return new GameRoomDto
+        {
+            Code = gameRow["code"]?.ToString() ?? "",
+            Name = gameRow["title"]?.ToString() ?? "",
+            CreatorId = gameRow["creator_player_id"]?.ToString() ?? "",
+            Players = players,
+            Status = (Rock_Rivals_BackEnd.Enums.GameStatus)(Convert.ToInt32(gameRow["current_state"] ?? 1)),
+            SelectedCategories = new List<int>(), // Will be populated when categories are added
+            CurrentTurn = 0,
+            CreatedAt = Convert.ToDateTime(gameRow["entry_date"] ?? DateTime.Now),
+            CurrentPlayerId = players.FirstOrDefault(p => p.IsCreator)?.Id,
+            CurrentPhase = Rock_Rivals_BackEnd.Enums.TurnPhase.SelectingQuestion,
+            MaxPlayers = Convert.ToInt32(gameRow["total_no_of_players"] ?? 4),
+            IsPublic = Convert.ToInt32(gameRow["type"] ?? 1) == 1
         };
     }
 } 

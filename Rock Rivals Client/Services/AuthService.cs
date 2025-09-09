@@ -1,0 +1,257 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Rock_Rivals_Client.Models;
+using Microsoft.JSInterop;
+
+namespace Rock_Rivals_Client.Services;
+
+public class AuthService
+{
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<AuthService> _logger;
+    private readonly ILocalStorageService _localStorage;
+
+    public AuthService(HttpClient httpClient, ILogger<AuthService> logger, ILocalStorageService localStorage)
+    {
+        _httpClient = httpClient;
+        _logger = logger;
+        _localStorage = localStorage;
+    }
+
+    public bool IsAuthenticated { get; private set; }
+    public UserInfo? CurrentUser { get; private set; }
+    public string? Token { get; private set; }
+
+    public event Action<bool>? AuthenticationStateChanged;
+
+    public async Task InitializeAsync()
+    {
+        try
+        {
+            var token = await _localStorage.GetItemAsync<string>("authToken");
+            if (!string.IsNullOrEmpty(token))
+            {
+                Token = token;
+                _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                
+                // Verify token is still valid by getting current user
+                var user = await GetCurrentUserAsync();
+                if (user != null)
+                {
+                    CurrentUser = user;
+                    IsAuthenticated = true;
+                    AuthenticationStateChanged?.Invoke(true);
+                }
+                else
+                {
+                    // Token is invalid, clear it
+                    await LogoutAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error initializing authentication");
+            await LogoutAsync();
+        }
+    }
+
+    public async Task<AuthResponse?> LoginAsync(LoginRequest request)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(request);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+            
+            var response = await _httpClient.PostAsync("api/auth/login", content);
+            
+            if (response.IsSuccessStatusCode)
+            {
+                var responseContent = await response.Content.ReadAsStringAsync();
+                var authResponse = JsonSerializer.Deserialize<AuthResponse>(responseContent, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+
+                if (authResponse != null)
+                {
+                    await SetAuthStateAsync(authResponse);
+                    return authResponse;
+                }
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogWarning("Login failed: {Error}", errorContent);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during login");
+        }
+
+        return null;
+    }
+
+    public async Task<AuthResponse?> RegisterAsync(RegisterRequest request)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(request);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+            
+            var response = await _httpClient.PostAsync("api/auth/register", content);
+            
+            if (response.IsSuccessStatusCode)
+            {
+                var responseContent = await response.Content.ReadAsStringAsync();
+                var authResponse = JsonSerializer.Deserialize<AuthResponse>(responseContent, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+
+                if (authResponse != null)
+                {
+                    await SetAuthStateAsync(authResponse);
+                    return authResponse;
+                }
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogWarning("Registration failed: {Error}", errorContent);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during registration");
+        }
+
+        return null;
+    }
+
+    public async Task LogoutAsync()
+    {
+        try
+        {
+            if (IsAuthenticated)
+            {
+                await _httpClient.PostAsync("api/auth/logout", null);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during logout");
+        }
+        finally
+        {
+            await ClearAuthStateAsync();
+        }
+    }
+
+    public async Task<UserInfo?> GetCurrentUserAsync()
+    {
+        try
+        {
+            var response = await _httpClient.GetAsync("api/auth/me");
+            
+            if (response.IsSuccessStatusCode)
+            {
+                var responseContent = await response.Content.ReadAsStringAsync();
+                var user = JsonSerializer.Deserialize<UserInfo>(responseContent, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+                return user;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting current user");
+        }
+
+        return null;
+    }
+
+    private async Task SetAuthStateAsync(AuthResponse authResponse)
+    {
+        Token = authResponse.Token;
+        CurrentUser = authResponse.User;
+        IsAuthenticated = true;
+
+        await _localStorage.SetItemAsync("authToken", authResponse.Token);
+        _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authResponse.Token);
+        
+        AuthenticationStateChanged?.Invoke(true);
+    }
+
+    private async Task ClearAuthStateAsync()
+    {
+        Token = null;
+        CurrentUser = null;
+        IsAuthenticated = false;
+
+        await _localStorage.RemoveItemAsync("authToken");
+        _httpClient.DefaultRequestHeaders.Authorization = null;
+        
+        AuthenticationStateChanged?.Invoke(false);
+    }
+}
+
+// Local storage service interface
+public interface ILocalStorageService
+{
+    Task<T?> GetItemAsync<T>(string key);
+    Task SetItemAsync<T>(string key, T value);
+    Task RemoveItemAsync(string key);
+}
+
+// Local storage service implementation
+public class LocalStorageService : ILocalStorageService
+{
+    private readonly IJSRuntime _jsRuntime;
+
+    public LocalStorageService(IJSRuntime jsRuntime)
+    {
+        _jsRuntime = jsRuntime;
+    }
+
+    public async Task<T?> GetItemAsync<T>(string key)
+    {
+        try
+        {
+            var json = await _jsRuntime.InvokeAsync<string>("localStorage.getItem", key);
+            return json != null ? JsonSerializer.Deserialize<T>(json) : default;
+        }
+        catch
+        {
+            return default;
+        }
+    }
+
+    public async Task SetItemAsync<T>(string key, T value)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(value);
+            await _jsRuntime.InvokeVoidAsync("localStorage.setItem", key, json);
+        }
+        catch
+        {
+            // Ignore errors
+        }
+    }
+
+    public async Task RemoveItemAsync(string key)
+    {
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", key);
+        }
+        catch
+        {
+            // Ignore errors
+        }
+    }
+}

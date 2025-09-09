@@ -8,4 +8,5 @@ public class QuestionCard
     public List<Answer> Answers { get; set; } = new();
     public int CorrectAnswerIndex { get; set; }
     public bool IsUsed { get; set; } = false;
+    public int Points { get; set; } = 100; // Default points value
 } 

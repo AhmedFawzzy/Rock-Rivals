@@ -14,4 +14,7 @@ public class GameState
     public DateTime QuestionStartTime { get; set; }
     public bool IsQuestionRepeated { get; set; } = false;
     public int QuestionRepeatCount { get; set; } = 0;
+    
+    // Track all player answers across all questions for sync purposes
+    public Dictionary<int, Dictionary<string, int>> AllPlayerAnswers { get; set; } = new();
 } 

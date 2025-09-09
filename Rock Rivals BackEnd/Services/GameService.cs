@@ -9,39 +9,21 @@ public class GameService : IGameService
 {
     private readonly InMemoryStorage _storage;
     private readonly IPlayerService _playerService;
+    private readonly ICacheToDatabaseSyncService? _syncService;
 
-    public GameService(InMemoryStorage storage, IPlayerService playerService)
+    public GameService(InMemoryStorage storage, IPlayerService playerService, ICacheToDatabaseSyncService? syncService = null)
     {
         _storage = storage;
         _playerService = playerService;
+        _syncService = syncService;
     }
 
-    public async Task<GameRoom> CreateGameAsync(string creatorName, string gameName = "")
+    public async Task<GameRoom> CreateGameAsync(string creatorName, string gameName = "", int maxPlayers = 4, bool isPublic = true, string? creatorUserId = null)
     {
-        var gameCode = GenerateUniqueGameCode();
-        var gameRoom = new GameRoom
+        // Validate max players range (2-4 players)
+        if (maxPlayers < 2 || maxPlayers > 4)
         {
-            Code = gameCode,
-            Name = string.IsNullOrWhiteSpace(gameName) ? $"Rock Rivals Game {gameCode}" : gameName.Trim(),
-            Status = GameStatus.Waiting,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        // Create the creator player
-        var creator = await _playerService.CreatePlayerAsync(creatorName, gameCode, true);
-        gameRoom.CreatorId = creator.Id;
-        gameRoom.Players.Add(creator);
-
-        _storage.AddGameRoom(gameRoom);
-        return gameRoom;
-    }
-
-    public async Task<GameRoom> CreateGameWithCategoriesAsync(string creatorName, int[] categoryIds, string gameName = "")
-    {
-        // Validate category selection (3-6 categories)
-        if (categoryIds.Length < 3 || categoryIds.Length > 6)
-        {
-            throw new ArgumentException("Must select between 3 and 6 categories");
+            throw new ArgumentException("Max players must be between 2 and 4");
         }
 
         var gameCode = GenerateUniqueGameCode();
@@ -51,11 +33,14 @@ public class GameService : IGameService
             Name = string.IsNullOrWhiteSpace(gameName) ? $"Rock Rivals Game {gameCode}" : gameName.Trim(),
             Status = GameStatus.Waiting,
             CreatedAt = DateTime.UtcNow,
-            SelectedCategories = categoryIds.ToList()
+            MaxPlayers = maxPlayers,
+            IsPublic = isPublic,
+            IsStaticRoom = true, // Make all rooms static by default
+            LastActivity = DateTime.UtcNow
         };
 
         // Create the creator player
-        var creator = await _playerService.CreatePlayerAsync(creatorName, gameCode, true);
+        var creator = await _playerService.CreatePlayerAsync(creatorName, gameCode, true, creatorUserId);
         gameRoom.CreatorId = creator.Id;
         gameRoom.Players.Add(creator);
 
@@ -63,24 +48,93 @@ public class GameService : IGameService
         return gameRoom;
     }
 
-    public async Task<GameRoom?> JoinGameAsync(string gameCode, string playerName)
+    public async Task<GameRoom> CreateGameWithCategoriesAsync(string creatorName, int[] categoryIds, string gameName = "", int maxPlayers = 4, bool isPublic = true, string? creatorUserId = null)
+    {
+        // Validate category selection (3-6 categories)
+        if (categoryIds.Length < 3 || categoryIds.Length > 6)
+        {
+            throw new ArgumentException("Must select between 3 and 6 categories");
+        }
+
+        // Validate max players range (2-4 players)
+        if (maxPlayers < 2 || maxPlayers > 4)
+        {
+            throw new ArgumentException("Max players must be between 2 and 4");
+        }
+
+        var gameCode = GenerateUniqueGameCode();
+        var gameRoom = new GameRoom
+        {
+            Code = gameCode,
+            Name = string.IsNullOrWhiteSpace(gameName) ? $"Rock Rivals Game {gameCode}" : gameName.Trim(),
+            Status = GameStatus.Waiting,
+            CreatedAt = DateTime.UtcNow,
+            SelectedCategories = categoryIds.ToList(),
+            MaxPlayers = maxPlayers,
+            IsPublic = isPublic,
+            IsStaticRoom = true, // Make all rooms static by default
+            LastActivity = DateTime.UtcNow
+        };
+
+        // Create the creator player
+        var creator = await _playerService.CreatePlayerAsync(creatorName, gameCode, true, creatorUserId);
+        gameRoom.CreatorId = creator.Id;
+        gameRoom.Players.Add(creator);
+
+        _storage.AddGameRoom(gameRoom);
+        return gameRoom;
+    }
+
+    public async Task<GameRoom?> JoinGameAsync(string gameCode, string playerName, string? userId = null)
     {
         var gameRoom = _storage.GetGameRoom(gameCode);
         if (gameRoom == null) return null;
 
-        // Check if game is accepting players
-        if (gameRoom.Status != GameStatus.Waiting) return null;
+        // Check if game is accepting players (both waiting and in-progress)
+        if (gameRoom.Status != GameStatus.Waiting && gameRoom.Status != GameStatus.InProgress) return null;
 
-        // Check if game is full (max 4 players)
-        if (gameRoom.Players.Count >= 4) return null;
+        // Check if game is full
+        if (gameRoom.Players.Count >= gameRoom.MaxPlayers) return null;
+
+        // Check if game is in grace period (creator disconnected)
+        if (gameRoom.GracePeriodEndTime.HasValue)
+        {
+            // Cancel grace period since someone is joining
+            gameRoom.GracePeriodEndTime = null;
+        }
 
         // Create new player
-        var player = await _playerService.CreatePlayerAsync(playerName, gameCode, false);
+        var player = await _playerService.CreatePlayerAsync(playerName, gameCode, false, userId);
+        
+        // Set appropriate status based on game state
+        if (gameRoom.Status == GameStatus.InProgress)
+        {
+            player.Status = PlayerStatus.Active;
+        }
+        
+        // If this is a static room and it's empty, make the first player the admin
+        if (gameRoom.IsStaticRoom && gameRoom.Players.Count == 0)
+        {
+            player.IsCreator = true;
+            gameRoom.CreatorId = player.Id;
+            Console.WriteLine($"Static room {gameCode} was empty. {playerName} becomes the new admin.");
+        }
+        
         gameRoom.Players.Add(player);
+        gameRoom.LastActivity = DateTime.UtcNow; // Update last activity
 
         _storage.UpdateGameRoom(gameRoom);
+        
+        // Trigger sync for new player
+        if (_syncService != null)
+        {
+            _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "player_joined"));
+        }
+        
         return gameRoom;
     }
+
+
 
     public async Task<bool> SelectCategoriesAsync(string gameCode, int[] categoryIds)
     {
@@ -109,17 +163,82 @@ public class GameService : IGameService
         // Start the game
         gameRoom.Status = GameStatus.InProgress;
         gameRoom.CurrentTurn = 0;
-        gameRoom.GameState.CurrentPlayerId = gameRoom.Players[0].Id;
+        
+        // Ensure the creator starts first
+        gameRoom.GameState.CurrentPlayerId = gameRoom.CreatorId;
         gameRoom.GameState.TurnStartTime = DateTime.UtcNow;
         gameRoom.GameState.CurrentPhase = TurnPhase.SelectingQuestion;
 
         _storage.UpdateGameRoom(gameRoom);
+        
+        // Trigger sync for game state change
+        if (_syncService != null)
+        {
+            _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "game_status_changed"));
+        }
+        
+        // Log the creator information
+        var creator = gameRoom.Players.FirstOrDefault(p => p.Id == gameRoom.CreatorId);
+        Console.WriteLine($"Game {gameCode} started. Creator: {creator?.Name} (ID: {gameRoom.CreatorId})");
+        
         return await Task.FromResult(true);
     }
 
     public async Task<GameRoom?> GetGameStatusAsync(string gameCode)
     {
         return await Task.FromResult(_storage.GetGameRoom(gameCode));
+    }
+
+    public Task<bool> IsGameAvailableForJoiningAsync(string gameCode)
+    {
+        var gameRoom = _storage.GetGameRoom(gameCode);
+        if (gameRoom == null)
+        {
+                    Console.WriteLine($"IsGameAvailableForJoining: Game {gameCode} not found");
+        return Task.FromResult(false);
+        }
+
+        Console.WriteLine($"IsGameAvailableForJoining: Game {gameCode} - Status: {gameRoom.Status}, Players: {gameRoom.Players.Count}/{gameRoom.MaxPlayers}, GracePeriod: {gameRoom.GracePeriodEndTime}, IsStatic: {gameRoom.IsStaticRoom}, LastActivity: {gameRoom.LastActivity}");
+
+        // Game must be in waiting or in-progress status (allow reconnection to in-progress games)
+        if (gameRoom.Status != GameStatus.Waiting && gameRoom.Status != GameStatus.InProgress)
+        {
+            Console.WriteLine($"IsGameAvailableForJoining: Game {gameCode} not in waiting or in-progress status (Status: {gameRoom.Status})");
+            return Task.FromResult(false);
+        }
+
+        // Game must not be full
+        if (gameRoom.Players.Count >= gameRoom.MaxPlayers)
+        {
+            Console.WriteLine($"IsGameAvailableForJoining: Game {gameCode} is full ({gameRoom.Players.Count}/{gameRoom.MaxPlayers})");
+            return Task.FromResult(false);
+        }
+
+        // For static rooms, ignore grace period - they're always available
+        if (gameRoom.IsStaticRoom)
+        {
+            Console.WriteLine($"IsGameAvailableForJoining: Game {gameCode} is static room, always available for joining");
+            return Task.FromResult(true);
+        }
+
+        // If game is in grace period (creator disconnected and no players left), check if it hasn't expired
+        if (gameRoom.GracePeriodEndTime.HasValue && gameRoom.Players.Count == 0)
+        {
+            if (DateTime.UtcNow >= gameRoom.GracePeriodEndTime.Value)
+            {
+                // Grace period expired, remove the game
+                Console.WriteLine($"IsGameAvailableForJoining: Game {gameCode} grace period expired, removing game");
+                _storage.RemoveGameRoom(gameCode);
+                return Task.FromResult(false);
+            }
+            else
+            {
+                Console.WriteLine($"IsGameAvailableForJoining: Game {gameCode} in grace period, still available");
+            }
+        }
+
+        Console.WriteLine($"IsGameAvailableForJoining: Game {gameCode} is available for joining");
+        return Task.FromResult(true);
     }
 
     public async Task<bool> LeaveGameAsync(string gameCode, string playerId)
@@ -141,10 +260,23 @@ public class GameService : IGameService
             gameRoom.CreatorId = newCreator.Id;
         }
 
-        // If no players left, remove game
+        // If no players left, handle based on room type
         if (gameRoom.Players.Count == 0)
         {
-            _storage.RemoveGameRoom(gameCode);
+            if (gameRoom.IsStaticRoom)
+            {
+                // Static room - keep it alive, just update last activity
+                gameRoom.LastActivity = DateTime.UtcNow;
+                gameRoom.GracePeriodEndTime = null; // Clear any grace period
+                _storage.UpdateGameRoom(gameRoom);
+                Console.WriteLine($"Static game {gameCode} has no players but remains available for joining");
+            }
+            else
+            {
+                // Non-static room - remove it
+                _storage.RemoveGameRoom(gameCode);
+                Console.WriteLine($"Non-static game {gameCode} removed - no players remaining");
+            }
         }
         else
         {

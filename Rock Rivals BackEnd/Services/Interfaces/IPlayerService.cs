@@ -4,7 +4,7 @@ namespace Rock_Rivals_BackEnd.Services.Interfaces;
 
 public interface IPlayerService
 {
-    Task<Player> CreatePlayerAsync(string name, string gameCode, bool isCreator);
+    Task<Player> CreatePlayerAsync(string name, string gameCode, bool isCreator, string? userId = null);
     Task<Player?> GetPlayerAsync(string playerId);
     Task<List<Player>> GetGamePlayersAsync(string gameCode);
     Task<bool> UpdatePlayerScoreAsync(string playerId, int points);

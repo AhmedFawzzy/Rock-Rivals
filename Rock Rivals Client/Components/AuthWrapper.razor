@@ -1,0 +1,104 @@
+@using Rock_Rivals_Client.Services
+@using Rock_Rivals_Client.Models
+@using Rock_Rivals_Client.Components
+@inject AuthService AuthService
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+
+@if (isLoading)
+{
+    <div class="loading-container">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <p>Initializing...</p>
+    </div>
+}
+else if (AuthService.IsAuthenticated)
+{
+    @ChildContent
+}
+else
+{
+    @if (showRegister)
+    {
+        <RegisterComponent OnShowLogin="ShowLogin" />
+    }
+    else
+    {
+        <LoginComponent OnShowRegister="ShowRegister" />
+    }
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    
+    private bool isLoading = true;
+    private bool showRegister = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Subscribe to authentication state changes
+            AuthService.AuthenticationStateChanged += OnAuthenticationStateChanged;
+            
+            await AuthService.InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error initializing auth: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OnAuthenticationStateChanged(bool isAuthenticated)
+    {
+        // Trigger UI update when authentication state changes
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ShowLogin()
+    {
+        showRegister = false;
+        StateHasChanged();
+    }
+
+    private void ShowRegister()
+    {
+        showRegister = true;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        // Unsubscribe from events to prevent memory leaks
+        AuthService.AuthenticationStateChanged -= OnAuthenticationStateChanged;
+    }
+}
+
+<style>
+    .loading-container {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+
+    .loading-container p {
+        margin-top: 20px;
+        font-size: 18px;
+    }
+
+    .spinner-border {
+        width: 3rem;
+        height: 3rem;
+    }
+</style>

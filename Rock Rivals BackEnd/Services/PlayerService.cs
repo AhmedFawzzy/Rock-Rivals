@@ -1,31 +1,40 @@
 using Rock_Rivals_BackEnd.Data;
 using Rock_Rivals_BackEnd.Enums;
 using Rock_Rivals_BackEnd.Models.Game;
+using Rock_Rivals_BackEnd.Models.Identity;
 using Rock_Rivals_BackEnd.Services.Interfaces;
+using Microsoft.AspNetCore.Identity;
 
 namespace Rock_Rivals_BackEnd.Services;
 
 public class PlayerService : IPlayerService
 {
     private readonly InMemoryStorage _storage;
+    private readonly UserManager<ApplicationUser> _userManager;
 
-    public PlayerService(InMemoryStorage storage)
+    public PlayerService(InMemoryStorage storage, UserManager<ApplicationUser> userManager)
     {
         _storage = storage;
+        _userManager = userManager;
     }
 
-    public async Task<Player> CreatePlayerAsync(string name, string gameCode, bool isCreator)
+    public async Task<Player> CreatePlayerAsync(string name, string gameCode, bool isCreator, string? userId = null)
     {
         var gameRoom = _storage.GetGameRoom(gameCode);
         var joinOrder = gameRoom?.Players.Count ?? 0;
 
+        // Use the authenticated user's ID if provided, otherwise generate a temporary ID
+        var playerId = userId ?? Guid.NewGuid().ToString();
+
         var player = new Player
         {
+            Id = playerId,
             Name = name,
             GameRoomId = gameCode,
             IsCreator = isCreator,
             JoinOrder = joinOrder,
-            Status = PlayerStatus.Waiting
+            Status = PlayerStatus.Waiting,
+            UserId = userId
         };
 
         _storage.AddPlayer(player);
@@ -51,6 +60,28 @@ public class PlayerService : IPlayerService
         player.Score += points;
         player.LastActivity = DateTime.UtcNow;
         _storage.UpdatePlayer(player);
+
+        // Also update the player in the game room
+        var gameRoom = _storage.GetGameRoom(player.GameRoomId);
+        if (gameRoom != null)
+        {
+            var gameRoomPlayer = gameRoom.Players.FirstOrDefault(p => p.Id == playerId);
+            if (gameRoomPlayer != null)
+            {
+                gameRoomPlayer.Score = player.Score;
+                gameRoomPlayer.LastActivity = player.LastActivity;
+                _storage.UpdateGameRoom(gameRoom);
+                Console.WriteLine($"Updated player {player.Name} score in game room. New score: {player.Score}");
+            }
+            else
+            {
+                Console.WriteLine($"Warning: Player {player.Name} not found in game room players list");
+            }
+        }
+        else
+        {
+            Console.WriteLine($"Warning: Game room {player.GameRoomId} not found when updating player score");
+        }
 
         return await Task.FromResult(true);
     }
@@ -78,4 +109,6 @@ public class PlayerService : IPlayerService
 
         return await Task.FromResult(true);
     }
+
+
 } 

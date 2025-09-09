@@ -7,12 +7,15 @@ public class InMemoryStorage
 {
     private static readonly ConcurrentDictionary<string, GameRoom> _gameRooms = new();
     private static readonly ConcurrentDictionary<string, Player> _players = new();
+    private static readonly ConcurrentDictionary<string, SyncStatus> _syncStatus = new();
     private static readonly object _lockObject = new();
 
     // Game Room Management
     public void AddGameRoom(GameRoom room)
     {
         _gameRooms.TryAdd(room.Code, room);
+        // Reset sync status for new game room
+        ResetSyncStatus(room.Code);
     }
 
     public GameRoom? GetGameRoom(string code)
@@ -125,6 +128,20 @@ public class InMemoryStorage
         }
     }
 
+    public void CleanupInactiveStaticRooms(TimeSpan inactiveAfter)
+    {
+        var cutoffTime = DateTime.UtcNow - inactiveAfter;
+        var inactiveRooms = _gameRooms.Values
+            .Where(room => room.IsStaticRoom && room.LastActivity < cutoffTime && room.Players.Count == 0)
+            .ToList();
+
+        foreach (var room in inactiveRooms)
+        {
+            RemoveGameRoom(room.Code);
+            Console.WriteLine($"Removed inactive static room: {room.Code} (last activity: {room.LastActivity})");
+        }
+    }
+
     public int GetActiveGameCount()
     {
         return _gameRooms.Count;
@@ -134,4 +151,77 @@ public class InMemoryStorage
     {
         return _players.Count;
     }
+
+    // Sync Status Management
+    public SyncStatus GetSyncStatus(string gameCode)
+    {
+        _syncStatus.TryGetValue(gameCode, out var status);
+        return status ?? new SyncStatus { GameCode = gameCode };
+    }
+
+    public void UpdateSyncStatus(string gameCode, SyncStatus status)
+    {
+        _syncStatus.AddOrUpdate(gameCode, status, (key, oldValue) => status);
+    }
+
+    public void MarkGameSynced(string gameCode)
+    {
+        var status = GetSyncStatus(gameCode);
+        status.GameSynced = true;
+        status.LastGameSync = DateTime.UtcNow;
+        UpdateSyncStatus(gameCode, status);
+    }
+
+    public void MarkPlayersSynced(string gameCode)
+    {
+        var status = GetSyncStatus(gameCode);
+        status.PlayersSynced = true;
+        status.LastPlayersSync = DateTime.UtcNow;
+        UpdateSyncStatus(gameCode, status);
+    }
+
+    public void MarkQuestionsSynced(string gameCode)
+    {
+        var status = GetSyncStatus(gameCode);
+        status.QuestionsSynced = true;
+        status.LastQuestionsSync = DateTime.UtcNow;
+        UpdateSyncStatus(gameCode, status);
+    }
+
+    public void MarkGameStateSynced(string gameCode)
+    {
+        var status = GetSyncStatus(gameCode);
+        status.GameStateSynced = true;
+        status.LastGameStateSync = DateTime.UtcNow;
+        UpdateSyncStatus(gameCode, status);
+    }
+
+    public void MarkPlayerAnswersSynced(string gameCode)
+    {
+        var status = GetSyncStatus(gameCode);
+        status.PlayerAnswersSynced = true;
+        status.LastPlayerAnswersSync = DateTime.UtcNow;
+        UpdateSyncStatus(gameCode, status);
+    }
+
+    public void ResetSyncStatus(string gameCode)
+    {
+        _syncStatus.TryRemove(gameCode, out _);
+    }
+}
+
+public class SyncStatus
+{
+    public string GameCode { get; set; } = string.Empty;
+    public bool GameSynced { get; set; } = false;
+    public bool PlayersSynced { get; set; } = false;
+    public bool QuestionsSynced { get; set; } = false;
+    public bool GameStateSynced { get; set; } = false;
+    public bool PlayerAnswersSynced { get; set; } = false;
+    public DateTime? LastGameSync { get; set; }
+    public DateTime? LastPlayersSync { get; set; }
+    public DateTime? LastQuestionsSync { get; set; }
+    public DateTime? LastGameStateSync { get; set; }
+    public DateTime? LastPlayerAnswersSync { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 } 

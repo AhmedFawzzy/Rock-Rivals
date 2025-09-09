@@ -14,4 +14,6 @@ public class GameRoomDto
     public DateTime CreatedAt { get; set; }
     public string? CurrentPlayerId { get; set; }
     public TurnPhase CurrentPhase { get; set; }
+    public int MaxPlayers { get; set; }
+    public bool IsPublic { get; set; }
 } 

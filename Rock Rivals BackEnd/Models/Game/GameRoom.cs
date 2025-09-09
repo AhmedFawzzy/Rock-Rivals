@@ -16,4 +16,9 @@ public class GameRoom
     public GameState GameState { get; set; } = new();
     public List<int> UsedQuestionIds { get; set; } = new();
     public GameMode Mode { get; set; } = GameMode.TurnMode;
+    public int MaxPlayers { get; set; } = 4;
+    public bool IsPublic { get; set; } = true;
+    public DateTime? GracePeriodEndTime { get; set; } = null; // For creator disconnection grace period
+    public bool IsStaticRoom { get; set; } = false; // Static rooms persist even when all players disconnect
+    public DateTime LastActivity { get; set; } = DateTime.UtcNow; // Track last activity for cleanup
 } 

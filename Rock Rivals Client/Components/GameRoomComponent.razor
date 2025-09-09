@@ -1,11 +1,14 @@
 @using Rock_Rivals_Client.Models
 @using Rock_Rivals_Client.Services
 @inject HttpClient Http
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
 <div class="row">
     <!-- Game Info Panel -->
     <div class="col-md-3">
+        @if (GameRoom.Status == GameStatus.Waiting)
+        {
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h5 class="mb-0"><i class="bi bi-controller"></i> Game Room</h5>
@@ -15,19 +18,52 @@
                 }
             </div>
             <div class="card-body">
-                <!-- Game Code Display -->
-                <div class="text-center mb-3">
-                    <h6 class="text-muted">Game Code</h6>
-                    <div class="bg-light p-2 rounded border">
-                        <h4 class="text-primary mb-0 font-monospace">@GameRoom.Code</h4>
+                
+                    <!-- Game Code Display -->
+                    <div class="text-center mb-3">
+                        <h6 class="text-muted">Game Code</h6>
+                        <div class="bg-light p-2 rounded border">
+                            <h4 class="text-primary mb-0 font-monospace">@GameRoom.Code</h4>
+                        </div>
+                        <small class="text-muted">Share this code with friends!</small>
                     </div>
-                    <small class="text-muted">Share this code with friends!</small>
-                </div>
+
+                    <!-- Game Settings -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <small class="text-muted">Max Players:</small>
+                            <span class="badge bg-secondary">@GameRoom.MaxPlayers</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">Room Type:</small>
+                            <span class="badge @(GameRoom.IsPublic ? "bg-success" : "bg-warning")">
+                                @if (GameRoom.IsPublic)
+                                {
+                                    <i class="bi bi-globe"></i> <text>Public</text>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-lock"></i> <text>Private</text>
+                                }
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <hr />
+                
                 
                 <hr />
                 
                 <!-- Players List -->
-                <h6><i class="bi bi-people"></i> Players (@GameRoom.Players.Count/4)</h6>
+                <h6><i class="bi bi-people"></i> Players (@GameRoom.Players.Count/@GameRoom.MaxPlayers)</h6>
+                
+                @if (IsInGracePeriod())
+                {
+                    <div class="alert alert-warning alert-sm mb-3">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <small><strong>Creator disconnected!</strong> Game will be removed in 5 seconds if no one joins.</small>
+                    </div>
+                }
                 @foreach (var player in GameRoom.Players.OrderBy(p => p.JoinOrder))
                 {
                     <div class="d-flex justify-content-between align-items-center mb-2 p-2 @(player.Id == CurrentPlayer?.Id ? "bg-primary bg-opacity-10 rounded" : "")">
@@ -39,21 +75,30 @@
                     </div>
                 }
                 
-                @if (GameRoom.Status == GameStatus.Waiting && CurrentPlayer?.IsCreator == true)
+                @if (GameRoom.Status == GameStatus.Waiting)
                 {
                     <hr />
                     <button @onclick="LeaveGame" class="btn btn-outline-danger btn-sm w-100">
                         <i class="bi bi-box-arrow-left"></i> Leave Game
                     </button>
                 }
+                
+                @if (CurrentPlayer?.IsCreator == true && GameRoom.Players.Count == 1)
+                {
+                    <div class="alert alert-info alert-sm mt-3">
+                        <i class="bi bi-info-circle"></i>
+                        <small><strong>You are the admin!</strong> Other players can join and you can start the game.</small>
+                    </div>
+                }
             </div>
         </div>
+        }
     </div>
 
     <!-- Main Game Area -->
-    <div class="col-md-9">
-        @if (GameRoom.Status == GameStatus.Waiting)
-        {
+    @if (GameRoom.Status == GameStatus.Waiting)
+    {
+        <div class="col-md-9">
             <!-- Waiting Room -->
             <div class="card">
                 <div class="card-header bg-warning text-dark">
@@ -91,9 +136,29 @@
                             </div>
                             
                             <div class="text-center mt-4">
-                                <button @onclick="StartGame" class="btn btn-success btn-lg">
+                                <button @onclick="StartGame" 
+                                        disabled="@(GameRoom.Players.Count < 2 || GameRoom.Players.Count != GameRoom.MaxPlayers || GameRoom.SelectedCategories.Count < 3)"
+                                        class="btn btn-success btn-lg">
                                     <i class="bi bi-play-circle"></i> Start Game
                                 </button>
+                                @if (GameRoom.Players.Count < 2)
+                                {
+                                    <div class="alert alert-warning mt-2">
+                                        <small><i class="bi bi-exclamation-triangle"></i> Need at least 2 players to start</small>
+                                    </div>
+                                }
+                                @if (GameRoom.Players.Count != GameRoom.MaxPlayers)
+                                {
+                                    <div class="alert alert-warning mt-2">
+                                        <small><i class="bi bi-exclamation-triangle"></i> Need exactly @GameRoom.MaxPlayers players to start. Current: @GameRoom.Players.Count</small>
+                                    </div>
+                                }
+                                @if (GameRoom.SelectedCategories.Count < 3)
+                                {
+                                    <div class="alert alert-warning mt-2">
+                                        <small><i class="bi bi-exclamation-triangle"></i> Need at least 3 categories selected</small>
+                                    </div>
+                                }
                             </div>
                         }
                         else
@@ -166,32 +231,39 @@
                     }
                 </div>
             </div>
-        }
-                    else if (GameRoom.Status == GameStatus.InProgress)
-        {
-            <!-- Game In Progress -->
-            <GamePlay GameRoom="GameRoom" CurrentPlayer="CurrentPlayer" GameHub="GameHub" 
-                      SelectedCategories="selectedCategories" CurrentQuestion="currentQuestion" />
-        }
-    </div>
+        </div>
+    }
+    else if (GameRoom.Status == GameStatus.InProgress)
+    {
+        <!-- Game In Progress - Centered Layout -->
+        <div class="col-12">
+            <div class="row justify-content-center">
+                <div class="col-lg-10 col-xl-8">
+                    <GamePlay GameRoom="GameRoom" CurrentPlayer="CurrentPlayer" GameHub="GameHub" 
+                              SelectedCategories="selectedCategories" />
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
     [Parameter] public GameRoom GameRoom { get; set; } = new();
     [Parameter] public Player? CurrentPlayer { get; set; }
     [Parameter] public GameHubService GameHub { get; set; } = null!;
+    [Parameter] public Action? OnGameLeft { get; set; }
 
     private List<Category> selectedCategories = new();
-    private Question? currentQuestion;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            // Subscribe to game events
+                        // Subscribe to game events
             GameHub.CategoriesSelected += OnCategoriesSelected;
             GameHub.GameStarted += OnGameStarted;
-            GameHub.QuestionSelected += OnQuestionSelected;
+            GameHub.PlayerDisconnected += OnPlayerDisconnected;
+            GameHub.GameRoomUpdated += OnGameRoomUpdated;
             
             // Load selected categories if game room has category IDs
             await LoadSelectedCategories();
@@ -244,6 +316,29 @@
     {
         try
         {
+            Console.WriteLine($"StartGame called. Current players: {GameRoom.Players.Count}, Categories: {GameRoom.SelectedCategories.Count}");
+            Console.WriteLine($"Players: {string.Join(", ", GameRoom.Players.Select(p => p.Name))}");
+            
+            // Client-side validation before sending to server
+            if (GameRoom.Players.Count < 2)
+            {
+                Console.WriteLine("Cannot start game: Need at least 2 players");
+                return;
+            }
+            
+            if (GameRoom.Players.Count != GameRoom.MaxPlayers)
+            {
+                Console.WriteLine($"Cannot start game: Need exactly {GameRoom.MaxPlayers} players. Current players: {GameRoom.Players.Count}");
+                return;
+            }
+            
+            if (GameRoom.SelectedCategories.Count < 3)
+            {
+                Console.WriteLine("Cannot start game: Need at least 3 categories selected");
+                return;
+            }
+            
+            Console.WriteLine("Starting game...");
             await GameHub.StartGameAsync(GameRoom.Code);
         }
         catch (Exception ex)
@@ -256,11 +351,25 @@
     {
         try
         {
+            Console.WriteLine($"LeaveGame: Attempting to leave game {GameRoom.Code}");
+            Console.WriteLine($"LeaveGame: GameHub connection state: {GameHub.IsConnected}");
+            Console.WriteLine($"LeaveGame: Current player: {GameHub.CurrentPlayer?.Name}");
+            
             await GameHub.LeaveGameAsync(GameRoom.Code);
+            Console.WriteLine($"LeaveGame: Successfully called LeaveGameAsync");
+            
+            // Call the OnGameLeft callback to clear the current game in Home.razor
+            Console.WriteLine($"LeaveGame: Calling OnGameLeft callback to clear current game");
+            OnGameLeft?.Invoke();
+            
+            // Navigate to home page immediately for better UX
+            Console.WriteLine($"LeaveGame: Immediately navigating to home page");
+            Navigation.NavigateTo("/");
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Error leaving game: {ex.Message}");
+            Console.WriteLine($"Stack trace: {ex.StackTrace}");
         }
     }
 
@@ -272,20 +381,54 @@
 
     private void OnGameStarted(GameRoom gameRoom)
     {
+        // Update all relevant properties from the server response
         GameRoom.Status = gameRoom.Status;
+        GameRoom.CurrentPlayerId = gameRoom.CurrentPlayerId;
+        GameRoom.CurrentPhase = gameRoom.CurrentPhase;
+        GameRoom.CurrentTurn = gameRoom.CurrentTurn;
         InvokeAsync(StateHasChanged);
     }
 
-    private void OnQuestionSelected(Question question)
+    private void OnPlayerDisconnected(string playerId)
     {
-        currentQuestion = question;
+        Console.WriteLine($"GameRoomComponent: OnPlayerDisconnected called for player ID: {playerId}");
+        
+        if (GameRoom != null)
+        {
+            var player = GameRoom.Players.FirstOrDefault(p => p.Id == playerId);
+            if (player != null)
+            {
+                GameRoom.Players.Remove(player);
+                Console.WriteLine($"GameRoomComponent: Player {player.Name} disconnected and removed from GameRoom. Total players: {GameRoom.Players.Count}");
+                InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private void OnGameRoomUpdated(GameRoom updatedGameRoom)
+    {
+        Console.WriteLine($"GameRoomComponent: OnGameRoomUpdated called. Total players: {updatedGameRoom.Players.Count}");
+        Console.WriteLine($"GameRoomComponent: Players: {string.Join(", ", updatedGameRoom.Players.Select(p => p.Name))}");
+        
+        // Update the game room with the server's version
+        GameRoom = updatedGameRoom;
         InvokeAsync(StateHasChanged);
     }
 
-    public async ValueTask DisposeAsync()
+    private bool IsInGracePeriod()
+    {
+        // Check if the game is in grace period (creator disconnected)
+        // This would be determined by the server, but for now we'll check if there are no players
+        // and the game is still in waiting status
+        return GameRoom.Status == GameStatus.Waiting && GameRoom.Players.Count == 0;
+    }
+
+    public ValueTask DisposeAsync()
     {
         GameHub.CategoriesSelected -= OnCategoriesSelected;
         GameHub.GameStarted -= OnGameStarted;
-        GameHub.QuestionSelected -= OnQuestionSelected;
+        GameHub.PlayerDisconnected -= OnPlayerDisconnected;
+        GameHub.GameRoomUpdated -= OnGameRoomUpdated;
+        return ValueTask.CompletedTask;
     }
 } 
