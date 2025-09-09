@@ -410,9 +410,60 @@ FodyWeavers.xsd
 # Built Visual Studio Code Extensions
 *.vsix
 
+/.vs/Rock Rivals/config
+/.vs/Rock Rivals/DesignTimeBuild
+/.vs/Rock Rivals/FileContentIndex
+/.vs/Rock Rivals/v17
+/Rock Rivals BackEnd/bin/Debug/net8.0
+/Rock Rivals BackEnd/obj/Debug/net8.0
+/Rock Rivals Client/obj/Debug/net8.0/compressed
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.csproj.BuildWithSkipAnalyzers
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.sourcelink.json
+/Rock Rivals Client/obj/Debug/net8.0/staticwebassets.references.upToDateCheck.txt
+/Rock Rivals Client/obj/Debug/net8.0/staticwebassets.upToDateCheck.txt
+/.vs/Rock Rivals/CopilotIndices/17.13.441.19478
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.AssemblyInfo.cs
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.AssemblyInfoInputs.cache
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.assets.cache
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.csproj.AssemblyReference.cache
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.GeneratedMSBuildEditorConfig.editorconfig
+/Rock Rivals BackEnd/obj/project.assets.json
+/Rock Rivals BackEnd/obj/project.nuget.cache
+/Rock Rivals BackEnd/obj/Rock Rivals BackEnd.csproj.nuget.dgspec.json
+/Rock Rivals BackEnd/obj/Rock Rivals BackEnd.csproj.nuget.g.props
+*.user
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.AssemblyInfo.cs
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.AssemblyInfoInputs.cache
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.assets.cache
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.csproj.AssemblyReference.cache
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.GeneratedMSBuildEditorConfig.editorconfig
+/Rock Rivals Client/obj/project.assets.json
+/Rock Rivals Client/obj/project.nuget.cache
+/Rock Rivals Client/obj/Rock Rivals Client.csproj.nuget.dgspec.json
+/Rock Rivals Client/obj/Rock Rivals Client.csproj.nuget.g.props
+/Rock Rivals Client/obj/Rock Rivals Client.csproj.nuget.g.targets
 # Windows Installer files from build outputs
 *.cab
 *.msi
 *.msix
 *.msm
 *.msp
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.AssemblyInfo.cs
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.AssemblyInfoInputs.cache
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.assets.cache
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.csproj.AssemblyReference.cache
+/Rock Rivals BackEnd/obj/Debug/net8.0/Rock Rivals BackEnd.GeneratedMSBuildEditorConfig.editorconfig
+/Rock Rivals BackEnd/obj/project.assets.json
+/Rock Rivals BackEnd/obj/project.nuget.cache
+/Rock Rivals BackEnd/obj/Rock Rivals BackEnd.csproj.nuget.dgspec.json
+/Rock Rivals BackEnd/obj/Rock Rivals BackEnd.csproj.nuget.g.props
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.AssemblyInfo.cs
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.AssemblyInfoInputs.cache
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.assets.cache
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.csproj.AssemblyReference.cache
+/Rock Rivals Client/obj/Debug/net8.0/Rock Rivals Client.GeneratedMSBuildEditorConfig.editorconfig
+/Rock Rivals Client/obj/project.assets.json
+/Rock Rivals Client/obj/project.nuget.cache
+/Rock Rivals Client/obj/Rock Rivals Client.csproj.nuget.dgspec.json
+/Rock Rivals Client/obj/Rock Rivals Client.csproj.nuget.g.props
+/Rock Rivals Client/obj/Rock Rivals Client.csproj.nuget.g.targets
