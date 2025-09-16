@@ -1,0 +1,218 @@
+@using Rock_Rivals_Client.Services
+@inject AuthService AuthService
+@inject HttpClient HttpClient
+@inject NavigationManager Navigation
+
+<div class="token-auth-container">
+    <h3>Token-Based Authentication</h3>
+    
+    <div class="auth-section">
+        <h4>Google Sign-In</h4>
+        <div class="input-group">
+            <label for="googleToken">Google ID Token:</label>
+            <textarea id="googleToken" @bind="googleToken" placeholder="Paste your Google ID token here..." rows="3"></textarea>
+        </div>
+        <button @onclick="SignInWithGoogleToken" class="btn btn-primary" disabled="@(string.IsNullOrEmpty(googleToken))">
+            Sign In with Google Token
+        </button>
+    </div>
+
+    <div class="auth-section">
+        <h4>Apple Sign-In</h4>
+        <div class="input-group">
+            <label for="appleToken">Apple ID Token:</label>
+            <textarea id="appleToken" @bind="appleToken" placeholder="Paste your Apple ID token here..." rows="3"></textarea>
+        </div>
+        <button @onclick="SignInWithAppleToken" class="btn btn-primary" disabled="@(string.IsNullOrEmpty(appleToken))">
+            Sign In with Apple Token
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert @(isError ? "alert-danger" : "alert-success")">
+            @message
+        </div>
+    }
+</div>
+
+@code {
+    private string googleToken = "";
+    private string appleToken = "";
+    private string message = "";
+    private bool isError = false;
+
+    private async Task SignInWithGoogleToken()
+    {
+        if (string.IsNullOrEmpty(googleToken))
+        {
+            ShowMessage("Please enter a Google ID token", true);
+            return;
+        }
+
+        try
+        {
+            var payload = new { idToken = googleToken };
+            var response = await HttpClient.PostAsJsonAsync("api/v2/login/google-token-login", payload);
+            
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<TokenAuthResponse>();
+                if (result != null)
+                {
+                    await AuthService.StoreTokenAsync(result.access_token);
+                    ShowMessage("Successfully signed in with Google!", false);
+                    Navigation.NavigateTo("/");
+                }
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                ShowMessage($"Google sign-in failed: {errorContent}", true);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Error: {ex.Message}", true);
+        }
+    }
+
+    private async Task SignInWithAppleToken()
+    {
+        if (string.IsNullOrEmpty(appleToken))
+        {
+            ShowMessage("Please enter an Apple ID token", true);
+            return;
+        }
+
+        try
+        {
+            var payload = new { idToken = appleToken };
+            var response = await HttpClient.PostAsJsonAsync("api/v2/login/apple-token-login", payload);
+            
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<TokenAuthResponse>();
+                if (result != null)
+                {
+                    await AuthService.StoreTokenAsync(result.access_token);
+                    ShowMessage("Successfully signed in with Apple!", false);
+                    Navigation.NavigateTo("/");
+                }
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                ShowMessage($"Apple sign-in failed: {errorContent}", true);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Error: {ex.Message}", true);
+        }
+    }
+
+    private void ShowMessage(string msg, bool error)
+    {
+        message = msg;
+        isError = error;
+        StateHasChanged();
+    }
+
+    public class TokenAuthResponse
+    {
+        public string access_token { get; set; } = "";
+        public string token_type { get; set; } = "";
+        public int expires_in { get; set; }
+        public UserInfo? user { get; set; }
+    }
+
+    public class UserInfo
+    {
+        public string id { get; set; } = "";
+        public string userName { get; set; } = "";
+        public string email { get; set; } = "";
+        public string displayName { get; set; } = "";
+        public string firstName { get; set; } = "";
+        public string lastName { get; set; } = "";
+        public string? googleUserId { get; set; }
+        public bool? isGoogleUser { get; set; }
+        public string? appleUserId { get; set; }
+        public bool? isAppleUser { get; set; }
+    }
+}
+
+<style>
+    .token-auth-container {
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    .auth-section {
+        margin-bottom: 30px;
+        padding: 20px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        background-color: #f9f9f9;
+    }
+
+    .input-group {
+        margin-bottom: 15px;
+    }
+
+    .input-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+    }
+
+    .input-group textarea {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        font-family: monospace;
+        font-size: 12px;
+    }
+
+    .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .btn-primary {
+        background-color: #007bff;
+        color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        background-color: #0056b3;
+    }
+
+    .btn-primary:disabled {
+        background-color: #6c757d;
+        cursor: not-allowed;
+    }
+
+    .alert {
+        padding: 15px;
+        margin-top: 15px;
+        border-radius: 4px;
+    }
+
+    .alert-success {
+        background-color: #d4edda;
+        border: 1px solid #c3e6cb;
+        color: #155724;
+    }
+
+    .alert-danger {
+        background-color: #f8d7da;
+        border: 1px solid #f5c6cb;
+        color: #721c24;
+    }
+</style>

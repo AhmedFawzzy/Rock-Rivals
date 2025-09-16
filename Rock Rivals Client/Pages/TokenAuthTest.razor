@@ -1,0 +1,76 @@
+@page "/token-auth-test"
+@using Rock_Rivals_Client.Components
+
+<PageTitle>Token Authentication Test</PageTitle>
+
+<div class="container">
+    <h1>Token-Based Authentication Test</h1>
+    <p>This page allows you to test the Google and Apple token-based authentication endpoints.</p>
+    
+    <TokenAuthComponent />
+    
+    <div class="info-section">
+        <h3>How to Test:</h3>
+        <ol>
+            <li><strong>Google Sign-In:</strong>
+                <ul>
+                    <li>Use the Google Sign-In button on the login page to get a real Google ID token</li>
+                    <li>Copy the token from the browser's developer tools or network tab</li>
+                    <li>Paste it in the Google ID Token field above</li>
+                </ul>
+            </li>
+            <li><strong>Apple Sign-In:</strong>
+                <ul>
+                    <li>Implement Apple Sign-In in your app to get a real Apple ID token</li>
+                    <li>Copy the token and paste it in the Apple ID Token field above</li>
+                </ul>
+            </li>
+        </ol>
+        
+        <h3>API Endpoints:</h3>
+        <ul>
+            <li><code>POST /api/v2/login/google-token-login</code> - Google token authentication</li>
+            <li><code>POST /api/v2/login/apple-token-login</code> - Apple token authentication</li>
+        </ul>
+        
+        <h3>Database Setup:</h3>
+        <p>Make sure to run the database update script to add OAuth fields:</p>
+        <code>sqlcmd -S your_server -d your_database -i update_identity_tables_for_oauth.sql</code>
+    </div>
+</div>
+
+<style>
+    .container {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    .info-section {
+        margin-top: 40px;
+        padding: 20px;
+        background-color: #f8f9fa;
+        border-radius: 8px;
+        border-left: 4px solid #007bff;
+    }
+
+    .info-section h3 {
+        color: #007bff;
+        margin-top: 0;
+    }
+
+    .info-section code {
+        background-color: #e9ecef;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-family: 'Courier New', monospace;
+    }
+
+    .info-section ul {
+        margin-bottom: 20px;
+    }
+
+    .info-section li {
+        margin-bottom: 8px;
+    }
+</style>

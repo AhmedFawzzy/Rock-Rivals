@@ -5,6 +5,8 @@ namespace Rock_Rivals_BackEnd.Models.Identity;
 public class ApplicationUser : IdentityUser
 {
     public string? DisplayName { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginAt { get; set; }
     public bool IsActive { get; set; } = true;

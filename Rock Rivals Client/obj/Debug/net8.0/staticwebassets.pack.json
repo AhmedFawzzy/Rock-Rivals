@@ -33,6 +33,10 @@
       "PackagePath": "staticwebassets\\index.html"
     },
     {
+      "Id": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\wwwroot\\js\\google-auth.js",
+      "PackagePath": "staticwebassets\\js\\google-auth.js"
+    },
+    {
       "Id": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\wwwroot\\sample-data\\weather.json",
       "PackagePath": "staticwebassets\\sample-data\\weather.json"
     },

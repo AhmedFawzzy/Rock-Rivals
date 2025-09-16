@@ -174,6 +174,47 @@ public class AuthService
         return null;
     }
 
+    public async Task StoreTokenAsync(string token)
+    {
+        try
+        {
+            Token = token;
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            await _localStorage.SetItemAsync("authToken", token);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error storing token");
+        }
+    }
+
+    public async Task LoadUserFromTokenAsync()
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(Token))
+            {
+                var user = await GetCurrentUserAsync();
+                if (user != null)
+                {
+                    CurrentUser = user;
+                    IsAuthenticated = true;
+                    AuthenticationStateChanged?.Invoke(true);
+                }
+                else
+                {
+                    // Token is invalid, clear it
+                    await LogoutAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error loading user from token");
+            await LogoutAsync();
+        }
+    }
+
     private async Task SetAuthStateAsync(AuthResponse authResponse)
     {
         Token = authResponse.Token;

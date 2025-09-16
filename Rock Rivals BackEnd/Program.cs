@@ -6,6 +6,7 @@ using Rock_Rivals_BackEnd.Models.Identity;
 using Rock_Rivals_BackEnd.Stores;
 using Rock_Rivals_BackEnd.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -82,6 +83,14 @@ builder.Services.AddAuthentication(options =>
             return Task.CompletedTask;
         }
     };
+})
+.AddGoogle(options =>
+{
+    options.ClientId = builder.Configuration["GoogleClientId"]!;
+    options.ClientSecret = builder.Configuration["GoogleClientSecret"]!;
+    options.CallbackPath = builder.Configuration["GoogleCallbackUrl"]!;
+    options.Scope.Add("email");
+    options.Scope.Add("profile");
 });
 
 // Add SignalR

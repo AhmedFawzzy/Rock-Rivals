@@ -141,7 +141,7 @@ public class AuthService : IAuthService
         }
     }
 
-    public async Task<AuthResponse> RefreshTokenAsync(string refreshToken)
+    public Task<AuthResponse> RefreshTokenAsync(string refreshToken)
     {
         // In a real app, you'd validate the refresh token from the database
         // For now, we'll just generate a new token
@@ -207,7 +207,7 @@ public class AuthService : IAuthService
         }
     }
 
-    private async Task<string> GenerateJwtTokenAsync(ApplicationUser user)
+    public async Task<string> GenerateJwtTokenAsync(ApplicationUser user)
     {
         var claims = new List<Claim>
         {

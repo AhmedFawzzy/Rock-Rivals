@@ -1,0 +1,100 @@
+@page "/auth-callback"
+@using Rock_Rivals_Client.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<div class="auth-callback-container">
+    <div class="auth-callback-card">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <h3>Completing Sign-In...</h3>
+        <p>Please wait while we complete your authentication.</p>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Token { get; set; }
+    [SupplyParameterFromQuery] public string? Provider { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(Error))
+            {
+                // Handle OAuth error
+                Console.WriteLine($"OAuth error: {Error}");
+                await Task.Delay(2000); // Show error message briefly
+                Navigation.NavigateTo("/login?error=oauth_failed");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(Token))
+            {
+                // Store the token and update authentication state
+                await AuthService.StoreTokenAsync(Token);
+                await AuthService.LoadUserFromTokenAsync();
+                
+                Console.WriteLine($"Successfully authenticated with {Provider}");
+                
+                // Redirect to home page
+                await Task.Delay(1000); // Brief delay to show success
+                Navigation.NavigateTo("/");
+            }
+            else
+            {
+                // No token received
+                Console.WriteLine("No token received in OAuth callback");
+                await Task.Delay(2000);
+                Navigation.NavigateTo("/login?error=no_token");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error in auth callback: {ex.Message}");
+            await Task.Delay(2000);
+            Navigation.NavigateTo("/login?error=callback_error");
+        }
+    }
+}
+
+<style>
+    .auth-callback-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 20px;
+    }
+
+    .auth-callback-card {
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        padding: 40px;
+        text-align: center;
+        max-width: 400px;
+        width: 100%;
+    }
+
+    .auth-callback-card h3 {
+        margin-top: 20px;
+        margin-bottom: 10px;
+        color: #333;
+        font-weight: 600;
+    }
+
+    .auth-callback-card p {
+        color: #666;
+        margin-bottom: 0;
+    }
+
+    .spinner-border {
+        width: 3rem;
+        height: 3rem;
+    }
+</style>
