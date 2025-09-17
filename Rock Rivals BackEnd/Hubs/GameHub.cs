@@ -15,11 +15,14 @@ public class GameHub : Hub
     private readonly ITimerService _timerService;
     private readonly InMemoryStorage _storage;
     private readonly ILogger<GameHub> _logger;
+    private readonly IConfiguration _configuration;
+    private readonly IGameStateLogger _gameStateLogger;
 
     public GameHub(IGameService gameService, IPlayerService playerService, 
                    IQuestionService questionService, IValidationService validationService,
                    IGameStateService gameStateService, ITimerService timerService,
-                   InMemoryStorage storage, ILogger<GameHub> logger)
+                   InMemoryStorage storage, ILogger<GameHub> logger, IConfiguration configuration,
+                   IGameStateLogger gameStateLogger)
     {
         _gameService = gameService;
         _playerService = playerService;
@@ -29,6 +32,17 @@ public class GameHub : Hub
         _timerService = timerService;
         _storage = storage;
         _logger = logger;
+        _configuration = configuration;
+        _gameStateLogger = gameStateLogger;
+    }
+
+    private string GetImageUrl(string? imageFileName)
+    {
+        if (string.IsNullOrEmpty(imageFileName))
+            return string.Empty;
+        
+        var baseUrl = _configuration["BaseUrl"] ?? "https://localhost:7298"; // Default fallback
+        return $"{baseUrl}/images/categories/{imageFileName}";
     }
 
     public override async Task OnConnectedAsync()
@@ -37,39 +51,42 @@ public class GameHub : Hub
         await base.OnConnectedAsync();
     }
 
-            public override async Task OnDisconnectedAsync(Exception? exception)
-        {
-            _logger.LogInformation($"=== DISCONNECTION DETECTED ===");
-            _logger.LogInformation($"Connection ID: {Context.ConnectionId}");
-            _logger.LogInformation($"Exception: {exception?.Message ?? "None"}");
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        _logger.LogInformation($"=== DISCONNECTION DETECTED ===");
+        _logger.LogInformation($"Connection ID: {Context.ConnectionId}");
+        _logger.LogInformation($"Exception: {exception?.Message ?? "None"}");
             _logger.LogInformation($"Exception Type: {exception?.GetType().Name ?? "None"}");
             
             var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
-            if (player != null)
-            {
+        if (player != null)
+        {
                 _logger.LogInformation($"Found player: {player.Name} (ID: {player.Id}) in game: {player.GameRoomId}");
                 _logger.LogInformation($"Player status: {player.Status}");
                 _logger.LogInformation($"Player last activity: {player.LastActivity}");
                 
+                // Log player disconnection
+                await _gameStateLogger.LogPlayerDisconnectedAsync(player.GameRoomId, player, exception?.Message ?? "Connection lost");
+                
                 // Use the new game state service to handle disconnection
                 await _gameStateService.HandlePlayerDisconnection(player.GameRoomId, player.Id);
                 _logger.LogInformation($"Disconnection handling completed for player {player.Name}");
-            }
-            else
-            {
-                _logger.LogWarning($"No player found for connection ID: {Context.ConnectionId}");
+        }
+        else
+        {
+            _logger.LogWarning($"No player found for connection ID: {Context.ConnectionId}");
                 _logger.LogInformation($"Total players in storage: {_storage.GetAllPlayers().Count}");
                 _logger.LogInformation($"Players with connection IDs: {string.Join(", ", _storage.GetAllPlayers().Where(p => !string.IsNullOrEmpty(p.ConnectionId)).Select(p => $"{p.Name}({p.ConnectionId})"))}");
-            }
-            
-            _logger.LogInformation($"=== END DISCONNECTION LOG ===");
-            await base.OnDisconnectedAsync(exception);
         }
+        
+        _logger.LogInformation($"=== END DISCONNECTION LOG ===");
+        await base.OnDisconnectedAsync(exception);
+    }
 
     // Connection Management
     public async Task JoinGameGroup(string gameCode, string playerId)
-    {
-        await Groups.AddToGroupAsync(Context.ConnectionId, gameCode);
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, gameCode);
         await _playerService.SetPlayerConnectionAsync(playerId, Context.ConnectionId);
         
         var gameRoom = await _gameService.GetGameStatusAsync(gameCode);
@@ -116,6 +133,9 @@ public class GameHub : Hub
             
             await _playerService.SetPlayerConnectionAsync(creator.Id, Context.ConnectionId);
             await Groups.AddToGroupAsync(Context.ConnectionId, gameRoom.Code);
+            
+            // Log game creation
+            await _gameStateLogger.LogGameCreatedAsync(gameRoom, userId ?? "");
             
             await Clients.Caller.SendAsync("GameCreated", new
             {
@@ -200,29 +220,32 @@ public class GameHub : Hub
                 await Clients.Caller.SendAsync("Error", $"Cannot join game: {validation.ErrorMessage}");
                 return;
             }
-
+            
             var gameRoom = await _gameService.JoinGameAsync(gameCode, playerName, userId);
             if (gameRoom == null)
             {
                 await Clients.Caller.SendAsync("Error", "Could not join game. Game may be full or already started.");
                 return;
             }
-
+            
             var newPlayer = gameRoom.Players.Last();
             await _playerService.SetPlayerConnectionAsync(newPlayer.Id, Context.ConnectionId);
-            await Groups.AddToGroupAsync(Context.ConnectionId, gameCode);
-
+                        await Groups.AddToGroupAsync(Context.ConnectionId, gameCode);
+                        
             _logger.LogInformation($"Player {newPlayer.Name} (ID: {newPlayer.Id}) joined game {gameCode}");
+
+            // Log player join
+            await _gameStateLogger.LogPlayerJoinedAsync(gameRoom, newPlayer);
 
             // Notify all players about the new player and send updated game room
             await Clients.Group(gameCode).SendAsync("PlayerJoined", newPlayer);
-            
+                        
             // Send updated game room to all players (including the new player)
-            await Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoom);
-            
+                        await Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoom);
+                        
             // Send current game state to the new player
-            await Clients.Caller.SendAsync("GameJoined", new
-            {
+                        await Clients.Caller.SendAsync("GameJoined", new
+                        {
                 Player = newPlayer,
                 GameRoom = gameRoom
             });
@@ -283,6 +306,14 @@ public class GameHub : Hub
 
             var categories = categoryIds.Select(id => _questionService.GetCategoryById(id))
                                       .Where(c => c != null)
+                                      .Select(c => new
+                                      {
+                                          Id = c!.Id,
+                                          Name = c.Name,
+                                          Description = c.Description,
+                                          ImageFileName = c.ImageFileName,
+                                          ImageUrl = GetImageUrl(c.ImageFileName)
+                                      })
                                       .ToList();
 
             await Clients.Group(gameCode).SendAsync("CategoriesSelected", categories);
@@ -303,7 +334,7 @@ public class GameHub : Hub
                 await Clients.Caller.SendAsync("Error", "Player not found");
                 return;
             }
-
+            
             // Validate the request
             var validation = _validationService.ValidateGameStart(gameCode, player.Id);
             if (!validation.IsValid)
@@ -323,6 +354,9 @@ public class GameHub : Hub
             if (gameRoom != null)
             {
                 var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+                
+                // Log game start
+                await _gameStateLogger.LogGameStartedAsync(gameRoom);
                 
                 await Clients.Group(gameCode).SendAsync("GameStarted", new
                 {
@@ -573,17 +607,17 @@ public class GameHub : Hub
             await _gameService.LeaveGameAsync(gameCode, player.Id);
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, gameCode);
             
-            // Get the updated game room after the player left
+                // Get the updated game room after the player left
             var updatedGameRoom = _storage.GetGameRoom(gameCode);
-            
+                
             await Clients.Group(gameCode).SendAsync("PlayerLeft", player.Id);
-            
-            // Send updated game room to all remaining players
-            if (updatedGameRoom != null)
-            {
-                await Clients.Group(gameCode).SendAsync("GameRoomUpdated", updatedGameRoom);
-            }
-            
+                
+                // Send updated game room to all remaining players
+                if (updatedGameRoom != null)
+                {
+                    await Clients.Group(gameCode).SendAsync("GameRoomUpdated", updatedGameRoom);
+                }
+                
             await Clients.Caller.SendAsync("GameLeft");
         }
         catch (Exception ex)

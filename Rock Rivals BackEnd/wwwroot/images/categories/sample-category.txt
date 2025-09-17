@@ -1,0 +1,16 @@
+# Category Images
+
+This folder contains images for quiz categories.
+
+Sample image naming convention:
+- category_1_70s-rock.jpg
+- category_2_metallica.jpg
+- category_3_guess-guitar.jpg
+- category_4_album-covers.jpg
+- category_5_guess-concert.jpg
+- category_6_80s-metal.jpg
+
+Images should be:
+- Max 5MB in size
+- Format: JPG, PNG, GIF, or WebP
+- Recommended size: 300x300 pixels or 16:9 aspect ratio

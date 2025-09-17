@@ -3280,6 +3280,7 @@ D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\Rock Rivals Clien
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\refint\Rock Rivals Client.dll
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\Rock Rivals Client.pdb
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\ref\Rock Rivals Client.dll
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-zamrtg2fgp.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-3inyor35on.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-6w3h0czq9v.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-4xw26u0hzr.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-pdfsfjpe71.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-n43bdsgnf8.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt

@@ -8,4 +8,6 @@ public class CategoryDto
     public int IsActive { get; set; }
     public int? ParentId { get; set; }
     public int IsEnabled { get; set; }
+    public string? ImageFileName { get; set; }
+    public string? ImageUrl { get; set; }
 }

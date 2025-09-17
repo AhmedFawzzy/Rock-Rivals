@@ -123,6 +123,9 @@ builder.Services.AddScoped<IDatabaseService, DatabaseService>();
 builder.Services.AddScoped<IRockRivalsService, RockRivalsService>();
 builder.Services.AddScoped<ICacheToDatabaseSyncService, CacheToDatabaseSyncService>();
 
+// Register game state logger
+builder.Services.AddSingleton<IGameStateLogger, GameStateLogger>();
+
 // Register startup sync service
 builder.Services.AddHostedService<StartupSyncService>();
 
@@ -158,6 +161,9 @@ app.UseHttpsRedirection();
 
 // Enable CORS
 app.UseCors("AllowBlazorClient");
+
+// Enable static files serving
+app.UseStaticFiles();
 
 // Enable Authentication & Authorization
 app.UseAuthentication();

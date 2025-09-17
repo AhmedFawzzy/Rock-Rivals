@@ -31,7 +31,8 @@ public class QuestionService : IQuestionService
                 {
                     Id = Convert.ToInt32(row["id"]),
                     Name = row["title"]?.ToString() ?? "",
-                    Description = row["description"]?.ToString() ?? ""
+                    Description = row["description"]?.ToString() ?? "",
+                    ImageFileName = row["image_file_name"]?.ToString()
                 });
             }
 
@@ -63,7 +64,8 @@ public class QuestionService : IQuestionService
                 {
                     Id = Convert.ToInt32(row["id"]),
                     Name = row["title"]?.ToString() ?? "",
-                    Description = row["description"]?.ToString() ?? ""
+                    Description = row["description"]?.ToString() ?? "",
+                    ImageFileName = row["image_file_name"]?.ToString()
                 };
             }
 

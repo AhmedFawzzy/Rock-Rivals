@@ -36,4 +36,7 @@ public class RockRivalsCategory
     public DateTime EntryDateUtc { get; set; }
     
     public DateTime? UpdateDateUtc { get; set; }
+    
+    [StringLength(255)]
+    public string? ImageFileName { get; set; }
 }
