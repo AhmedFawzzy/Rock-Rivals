@@ -43,8 +43,8 @@ public class CategoryController : ControllerBase
                     Name = category.Name,
                     Description = category.Description,
                     QuestionCount = questions.Count,
-                    ImageFileName = category.ImageFileName,
-                    ImageUrl = GetImageUrl(category.ImageFileName)
+                    ImageFileName = category.Image,
+                    ImageUrl = GetImageUrl(category.Image)
                 });
             }
 
@@ -74,8 +74,8 @@ public class CategoryController : ControllerBase
                 Name = category.Name,
                 Description = category.Description,
                 QuestionCount = questions.Count,
-                ImageFileName = category.ImageFileName,
-                ImageUrl = GetImageUrl(category.ImageFileName)
+                ImageFileName = category.Image,
+                ImageUrl = GetImageUrl(category.Image)
             };
 
             return Ok(categoryDto);
@@ -192,13 +192,13 @@ public class CategoryController : ControllerBase
                 return NotFound(new { error = "Category not found" });
             }
 
-            if (string.IsNullOrEmpty(category.ImageFileName))
+            if (string.IsNullOrEmpty(category.Image))
             {
                 return BadRequest(new { error = "Category has no image to delete" });
             }
 
             // Delete file from filesystem
-            var filePath = Path.Combine("wwwroot", "images", "categories", category.ImageFileName);
+            var filePath = Path.Combine("wwwroot", "images", "categories", category.Image);
             if (System.IO.File.Exists(filePath))
             {
                 System.IO.File.Delete(filePath);

@@ -8,6 +8,7 @@
 @inject AuthService AuthService
 @inject NavigationManager Navigation
 @inject HttpClient Http
+@inject GameApiService GameApiService
 @implements IAsyncDisposable
 
 <PageTitle>Rock Rivals - Multiplayer Music Trivia</PageTitle>
@@ -94,158 +95,127 @@
                 </div>
             </div>
         }
-        else if (showCategorySelection)
-        {
-            <!-- Category Selection Screen -->
-            <div class="row justify-content-center">
-                <div class="col-md-8">
-                    <div class="card shadow">
-                        <div class="card-header bg-primary text-white">
-                            <h3 class="card-title text-center mb-0">
-                                <i class="bi bi-music-note-list"></i> Select Categories
-                            </h3>
-                        </div>
-                        <div class="card-body">
-                            <div class="text-center mb-4">
-                                <h5>Choose 3-6 Rock Music Categories</h5>
-                                <p class="text-muted">Select the categories for your game. Other players will join after you create the game.</p>
-                            </div>
-
-                            <!-- Game Name Input -->
-                            <div class="mb-4">
-                                <label for="gameName" class="form-label">Game Name (Optional)</label>
-                                <input @bind="gameName" id="gameName" class="form-control" placeholder="Enter a name for your game (e.g., 'Friday Night Rock Battle')" maxlength="50" />
-                                <div class="form-text">Give your game a memorable name to help players identify it.</div>
-                            </div>
-
-                            <!-- Game Settings -->
-                            <div class="row mb-4">
-                                <div class="col-md-6">
-                                    <label for="maxPlayers" class="form-label">Max Players</label>
-                                    <select @bind="maxPlayers" id="maxPlayers" class="form-select">
-                                        <option value="2">2 Players</option>
-                                        <option value="3">3 Players</option>
-                                        <option value="4" selected>4 Players</option>
-                                    </select>
-                                    <div class="form-text">Choose how many players can join this game.</div>
-                                </div>
-                                @* <div class="col-md-6">
-                                    <label class="form-label">Room Visibility</label>
-                                    <div class="d-flex gap-3 mt-2">
-                                        <div class="form-check">
-                                            <input @onchange="@(() => isPublic = true)" type="radio" checked="@isPublic" class="form-check-input" id="publicRoom" name="roomVisibility" />
-                                            <label class="form-check-label" for="publicRoom">
-                                                <i class="bi bi-globe"></i> Public
-                                            </label>
-                                        </div>
-                                        <div class="form-check">
-                                            <input @onchange="@(() => isPublic = false)" type="radio" checked="@(!isPublic)" class="form-check-input" id="privateRoom" name="roomVisibility" />
-                                            <label class="form-check-label" for="privateRoom">
-                                                <i class="bi bi-lock"></i> Private
-                                            </label>
-                                        </div>
-                                    </div>
-                                    <div class="form-text">Public rooms can be discovered by others, private rooms require the game code.</div>
-                                </div> *@
-                            </div>
-
-                            @if (availableCategories != null)
-                            {
-                                <div class="row">
-                                    @foreach (var category in availableCategories)
-                                    {
-                                        <div class="col-md-6 mb-3">
-                                            <div class="card h-100 @(selectedCategoryIds.Contains(category.Id) ? "border-primary" : "border-light")">
-                                                <div class="card-body">
-                                                    <div class="form-check">
-                                                        <input class="form-check-input" type="checkbox" 
-                                                               id="category-@category.Id"
-                                                               @onchange="@((e) => ToggleCategory(category.Id, (bool)(e.Value ?? false)))" />
-                                                        <label class="form-check-label" for="category-@category.Id">
-                                                            <strong>@category.Name</strong><br />
-                                                            <small class="text-muted">@category.Description</small><br />
-                                                            <span class="badge bg-info">@category.QuestionCount questions</span>
-                                                        </label>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    }
-                                </div>
-                                
-                                <div class="text-center mt-4">
-                                    <button @onclick="CreateGameWithCategories" 
-                                            disabled="@(string.IsNullOrWhiteSpace(playerName) || isLoading)"
-                                            class="btn btn-success btn-lg">
-                                        <i class="bi bi-play-circle"></i> 
-                                        @(isLoading ? "Creating..." : "Create Game with Selected Categories")
-                                    </button>
-                                    <button @onclick="CancelCategorySelection" 
-                                            disabled="@isLoading"
-                                            class="btn btn-outline-secondary btn-lg ms-2">
-                                        <i class="bi bi-arrow-left"></i> Back
-                                    </button>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="text-center">
-                                    <div class="spinner-border text-primary" role="status">
-                                        <span class="visually-hidden">Loading categories...</span>
-                                    </div>
-                                    <p class="mt-2">Loading categories...</p>
-                                </div>
-                            }
-                        </div>
-                    </div>
-                </div>
-            </div>
-        }
         else
         {
             <!-- Main Menu -->
             <div class="row justify-content-center">
-                <div class="col-md-6">
+                <div class="col-md-10">
                     <div class="card shadow">
                         <div class="card-body">
                             <h3 class="card-title text-center mb-4">Join the Rock Challenge</h3>
                             
-                            <!-- Create Game -->
-                            <div class="mb-4">
-                                <h5>Create New Game</h5>
-                                <div class="input-group mb-2">
-                                    <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
-                                </div>
-                                <div class="input-group mb-2">
-                                    <input @bind="gameName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter game name (optional)" maxlength="50" />
-                                </div>
-                                
-                                <button @onclick="ShowCategorySelection" 
-                                        disabled="@(string.IsNullOrWhiteSpace(playerName) || isLoading)" 
-                                        class="btn btn-primary w-100">
+                            <!-- Create Game Section -->
+                            <div class="mb-5">
+                                <h5 class="text-primary mb-3">
                                     <i class="bi bi-plus-circle"></i> Create New Game
-                                </button>
-                                <small class="text-muted mt-2 d-block text-center">
-                                    <i class="bi bi-info-circle"></i> Customize players & privacy in the next step
-                                </small>
+                                </h5>
+                                
+                                <!-- Game Name -->
+                                <div class="row mb-4">
+                                    <div class="col-md-6">
+                                        <label for="gameName" class="form-label">Game Name (Optional)</label>
+                                        <input @bind="gameName" @onkeypress="HandleKeyPress" id="gameName" class="form-control" placeholder="Enter game name" maxlength="50" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Creator</label>
+                                        <div class="form-control-plaintext">
+                                            <i class="bi bi-person-circle text-primary"></i> @AuthService.CurrentUser?.DisplayName
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Game Settings -->
+                                <div class="row mb-4">
+                                    <div class="col-md-6">
+                                        <label for="maxPlayers" class="form-label">Max Players</label>
+                                        <select @bind="maxPlayers" id="maxPlayers" class="form-select">
+                                            <option value="2">2 Players</option>
+                                            <option value="3">3 Players</option>
+                                            <option value="4" selected>4 Players</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Category Selection -->
+                                <div class="mb-4">
+                                    <h6 class="mb-3">Choose 3-6 Rock Music Categories</h6>
+                                    @if (availableCategories != null)
+                                    {
+                                        <div class="row">
+                                            @foreach (var category in availableCategories)
+                                            {
+                                                <div class="col-md-6 col-lg-4 mb-3">
+                                                    <div class="card h-100 @(selectedCategoryIds.Contains(category.Id) ? "border-primary bg-light" : "border-light")">
+                                                        <div class="card-body p-3">
+                                                            <div class="form-check">
+                                                                <input class="form-check-input" type="checkbox" 
+                                                                       id="category-@category.Id"
+                                                                       @onchange="@((e) => ToggleCategory(category.Id, (bool)(e.Value ?? false)))" />
+                                                                <label class="form-check-label w-100" for="category-@category.Id">
+                                                                    <strong>@category.Name</strong><br />
+                                                                    <small class="text-muted">@category.Description</small><br />
+                                                                    <span class="badge bg-info">@category.QuestionCount questions</span>
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                        
+                                        <div class="text-center mt-3">
+                                            <small class="text-muted">
+                                                <i class="bi bi-info-circle"></i> 
+                                                Selected: @selectedCategoryIds.Count categories 
+                                                @(selectedCategoryIds.Count < 3 ? "(minimum 3 required)" : selectedCategoryIds.Count > 6 ? "(maximum 6 allowed)" : "")
+                                            </small>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="text-center">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Loading categories...</span>
+                                            </div>
+                                            <p class="mt-2">Loading categories...</p>
+                                        </div>
+                                    }
+                                </div>
+
+                                <!-- Create Game Button -->
+                                <div class="text-center">
+                                    <button @onclick="CreateGameWithCategories" 
+                                            disabled="@(selectedCategoryIds.Count < 3 || selectedCategoryIds.Count > 6 || isLoading)" 
+                                            class="btn btn-primary btn-lg">
+                                        <i class="bi bi-play-circle"></i> 
+                                        @(isLoading ? "Creating..." : "Create Game")
+                                    </button>
+                                </div>
                             </div>
 
                             <hr />
 
-                            <!-- Join Game -->
+                            <!-- Join Game Section -->
                             <div class="mb-3">
-                                <h5>Join Existing Game</h5>
-                                <div class="input-group mb-2">
-                                    <input @bind="gameCode" @onkeypress="HandleKeyPress" class="form-control" placeholder="Game Code" maxlength="6" style="text-transform: uppercase" />
-                                </div>
-                                <div class="input-group mb-2">
-                                    <input @bind="playerName" @onkeypress="HandleKeyPress" class="form-control" placeholder="Enter your name" maxlength="20" />
-                                    <button @onclick="JoinGame" 
-                                            disabled="@(string.IsNullOrWhiteSpace(playerName) || string.IsNullOrWhiteSpace(gameCode) || isLoading)" 
-                                            class="btn btn-success w-100">
-                                        <i class="bi bi-arrow-right-circle"></i> 
-                                        @(isLoading ? "Joining..." : "Join Game")
-                                    </button>
+                                <h5 class="text-success mb-3">
+                                    <i class="bi bi-arrow-right-circle"></i> Join Existing Game
+                                </h5>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <label for="joinGameCode" class="form-label">Game Code</label>
+                                        <input @bind="gameCode" @onkeypress="HandleKeyPress" id="joinGameCode" class="form-control" placeholder="Game Code" maxlength="6" style="text-transform: uppercase" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="joinPlayerName" class="form-label">Your Name</label>
+                                        <div class="input-group">
+                                            <input @bind="playerName" @onkeypress="HandleKeyPress" id="joinPlayerName" class="form-control" placeholder="Enter your name" maxlength="20" />
+                                            <button @onclick="JoinGame" 
+                                                    disabled="@(string.IsNullOrWhiteSpace(playerName) || string.IsNullOrWhiteSpace(gameCode) || isLoading)" 
+                                                    class="btn btn-success">
+                                                @(isLoading ? "Joining..." : "Join")
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -339,7 +309,6 @@
     private bool isLoading = false;
     private GameRoom? currentGameRoom;
     private Player? currentPlayer;
-    private bool showCategorySelection = false;
     private List<Category>? availableCategories;
     private List<int> selectedCategoryIds = new();
     private int maxPlayers = 4;
@@ -410,21 +379,6 @@
         }
     }
 
-    private void ShowCategorySelection()
-    {
-        showCategorySelection = true;
-        // Reset to default values when showing category selection
-        maxPlayers = 4;
-        isPublic = false;
-        StateHasChanged();
-    }
-
-    private void CancelCategorySelection()
-    {
-        showCategorySelection = false;
-        selectedCategoryIds.Clear();
-        StateHasChanged();
-    }
 
     private void ToggleCategory(int categoryId, bool isSelected)
     {
@@ -452,8 +406,25 @@
             errorMessage = "";
             StateHasChanged();
             
-            // Let the backend handle all validation
-            await GameHub.CreateGameWithCategoriesAsync(playerName, selectedCategoryIds.ToArray(), gameName, maxPlayers, isPublic);
+            // Create game using API - backend will get creator name from JWT token
+            var gameRoom = await GameApiService.CreateGameWithCategoriesAsync(selectedCategoryIds.ToArray(), gameName, maxPlayers, isPublic);
+            
+            if (gameRoom != null)
+            {
+                // Set the current game room and player
+                currentGameRoom = gameRoom;
+                currentPlayer = gameRoom.Players.FirstOrDefault(p => p.IsCreator);
+                
+                // The game was created via API, so we just need to ensure SignalR connection
+                // The GameHub will handle the connection when needed for real-time features
+                
+                // Trigger the GameCreated event to update UI
+                OnGameCreated(gameRoom);
+            }
+            else
+            {
+                errorMessage = "Failed to create game. Please try again.";
+            }
         }
         catch (Exception ex)
         {
@@ -466,29 +437,6 @@
         }
     }
 
-    private async Task CreateGame()
-    {
-        if (isLoading) return;
-        
-        try
-        {
-            isLoading = true;
-            errorMessage = "";
-            StateHasChanged();
-            
-            // Use default values for quick game creation (4 players, public room)
-            await GameHub.CreateGameAsync(playerName, gameName, 4, true);
-        }
-        catch (Exception ex)
-        {
-            errorMessage = $"Failed to create game: {ex.Message}";
-        }
-        finally
-        {
-            isLoading = false;
-            StateHasChanged();
-        }
-    }
 
     private async Task JoinGame()
     {
@@ -517,15 +465,15 @@
     {
         if (e.Key == "Enter")
         {
-            if (currentGameRoom == null && !string.IsNullOrWhiteSpace(playerName))
+            if (currentGameRoom == null)
             {
-                if (!string.IsNullOrWhiteSpace(gameCode))
+                if (!string.IsNullOrWhiteSpace(gameCode) && !string.IsNullOrWhiteSpace(playerName))
                 {
                     _ = JoinGame();
                 }
-                else
+                else if (selectedCategoryIds.Count >= 3 && selectedCategoryIds.Count <= 6)
                 {
-                    _ = CreateGame();
+                    _ = CreateGameWithCategories();
                 }
             }
         }

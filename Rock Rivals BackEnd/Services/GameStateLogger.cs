@@ -208,7 +208,7 @@ public class GameStateLogger : IGameStateLogger
                     CategoryId = c.Id,
                     CategoryName = c.Name,
                     QuestionCount = c.QuestionCards.Count,
-                    ImageFileName = c.ImageFileName
+                    ImageFileName = c.Image
                 }).ToList()
             };
 

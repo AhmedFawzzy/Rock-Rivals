@@ -57,7 +57,7 @@ public class ValidationService : IValidationService
     {
         var baseValidation = ValidateGameCreation(new CreateGameRequest
         {
-            CreatorName = request.CreatorName,
+            CreatorName = "System", // Creator name is now handled by backend from JWT token
             GameName = request.GameName,
             MaxPlayers = request.MaxPlayers,
             IsPublic = request.IsPublic

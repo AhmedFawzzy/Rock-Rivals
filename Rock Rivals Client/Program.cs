@@ -22,5 +22,8 @@ builder.Services.AddScoped<GameHubService>();
 // Register ReconnectionService for checking active games
 builder.Services.AddScoped<ReconnectionService>();
 
+// Register GameApiService for API calls
+builder.Services.AddScoped<GameApiService>();
+
 await builder.Build().RunAsync();
 

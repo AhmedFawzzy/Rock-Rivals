@@ -70,7 +70,14 @@ public class GameController : ControllerBase
     {
         try
         {
-            var gameRoom = await _gameService.CreateGameWithCategoriesAsync(request.CreatorName, request.CategoryIds, request.GameName, request.MaxPlayers, request.IsPublic);
+            // Get the authenticated user ID and name from the JWT token
+            var userId = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var creatorName = User?.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? 
+                             User?.FindFirst("display_name")?.Value ?? 
+                             User?.FindFirst("name")?.Value ?? 
+                             "Unknown User";
+            
+            var gameRoom = await _gameService.CreateGameWithCategoriesAsync(creatorName, request.CategoryIds, request.GameName, request.MaxPlayers, request.IsPublic, userId);
             var gameRoomDto = MapToGameRoomDto(gameRoom);
             return Ok(gameRoomDto);
         }

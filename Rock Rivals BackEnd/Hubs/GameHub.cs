@@ -160,7 +160,6 @@ public class GameHub : Hub
             // Validate the request
             var validation = _validationService.ValidateGameCreationWithCategories(new Models.DTOs.CreateGameWithCategoriesRequest
             {
-                CreatorName = creatorName,
                 GameName = gameName,
                 CategoryIds = categoryIds,
                 MaxPlayers = maxPlayers,
@@ -311,8 +310,8 @@ public class GameHub : Hub
                                           Id = c!.Id,
                                           Name = c.Name,
                                           Description = c.Description,
-                                          ImageFileName = c.ImageFileName,
-                                          ImageUrl = GetImageUrl(c.ImageFileName)
+                                          ImageFileName = c.Image,
+                                          ImageUrl = GetImageUrl(c.Image)
                                       })
                                       .ToList();
 
