@@ -41,8 +41,7 @@ public class GameHub : Hub
         if (string.IsNullOrEmpty(imageFileName))
             return string.Empty;
         
-        var baseUrl = _configuration["BaseUrl"] ?? "https://localhost:7298"; // Default fallback
-        return $"{baseUrl}/images/categories/{imageFileName}";
+        return $"https://www.rockrivals.app{imageFileName}";
     }
 
     public override async Task OnConnectedAsync()

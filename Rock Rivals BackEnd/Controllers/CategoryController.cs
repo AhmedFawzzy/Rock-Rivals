@@ -22,8 +22,7 @@ public class CategoryController : ControllerBase
         if (string.IsNullOrEmpty(imageFileName))
             return string.Empty;
         
-        var baseUrl = _configuration["BaseUrl"] ?? Request.Scheme + "://" + Request.Host;
-        return $"{baseUrl}/images/categories/{imageFileName}";
+        return $"https://www.rockrivals.app{imageFileName}";
     }
 
     [HttpGet]
