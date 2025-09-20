@@ -13,13 +13,25 @@ public class GameController : ControllerBase
     private readonly IPlayerService _playerService;
     private readonly IValidationService _validationService;
     private readonly IRockRivalsService _rockRivalsService;
+    private readonly IQuestionService _questionService;
+    private readonly IConfiguration _configuration;
 
-    public GameController(IGameService gameService, IPlayerService playerService, IValidationService validationService, IRockRivalsService rockRivalsService)
+    public GameController(IGameService gameService, IPlayerService playerService, IValidationService validationService, IRockRivalsService rockRivalsService, IQuestionService questionService, IConfiguration configuration)
     {
         _gameService = gameService;
         _playerService = playerService;
         _validationService = validationService;
         _rockRivalsService = rockRivalsService;
+        _questionService = questionService;
+        _configuration = configuration;
+    }
+
+    private string GetImageUrl(string? imageFileName)
+    {
+        if (string.IsNullOrEmpty(imageFileName))
+            return string.Empty;
+        
+        return $"https://www.rockrivals.app{imageFileName}";
     }
 
     [HttpPost("create")]
@@ -78,7 +90,7 @@ public class GameController : ControllerBase
                              "Unknown User";
             
             var gameRoom = await _gameService.CreateGameWithCategoriesAsync(creatorName, request.CategoryIds, request.GameName, request.MaxPlayers, request.IsPublic, userId);
-            var gameRoomDto = MapToGameRoomDto(gameRoom);
+            var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
             return Ok(gameRoomDto);
         }
         catch (Exception ex)
@@ -119,7 +131,7 @@ public class GameController : ControllerBase
                 return NotFound(new { error = "Game not found" });
             }
 
-            var gameRoomDto = MapToGameRoomDto(gameRoom);
+            var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
             return Ok(gameRoomDto);
         }
         catch (Exception ex)
@@ -192,6 +204,46 @@ public class GameController : ControllerBase
         }
     }
 
+    private async Task<GameRoomDto> MapToGameRoomDtoAsync(Rock_Rivals_BackEnd.Models.Game.GameRoom gameRoom)
+    {
+        var categoryDtos = new List<CategoryDto>();
+        
+        // Fetch full category objects for each selected category ID
+        foreach (var categoryId in gameRoom.SelectedCategories)
+        {
+            var category = await _questionService.GetCategoryByIdAsync(categoryId);
+            if (category != null)
+            {
+                var questions = await _questionService.GetQuestionsByCategoryAsync(categoryId);
+                categoryDtos.Add(new CategoryDto
+                {
+                    Id = category.Id,
+                    Name = category.Name,
+                    Description = category.Description,
+                    QuestionCount = questions.Count,
+                    ImageFileName = category.Image,
+                    ImageUrl = GetImageUrl(category.Image)
+                });
+            }
+        }
+
+        return new GameRoomDto
+        {
+            Code = gameRoom.Code,
+            Name = gameRoom.Name,
+            CreatorId = gameRoom.CreatorId,
+            Players = gameRoom.Players.Select(MapToPlayerDto).ToList(),
+            Status = gameRoom.Status,
+            SelectedCategories = categoryDtos,
+            CurrentTurn = gameRoom.CurrentTurn,
+            CreatedAt = gameRoom.CreatedAt,
+            CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
+            CurrentPhase = gameRoom.GameState.CurrentPhase,
+            MaxPlayers = gameRoom.MaxPlayers,
+            IsPublic = gameRoom.IsPublic
+        };
+    }
+
     private static GameRoomDto MapToGameRoomDto(Rock_Rivals_BackEnd.Models.Game.GameRoom gameRoom)
     {
         return new GameRoomDto
@@ -201,7 +253,7 @@ public class GameController : ControllerBase
             CreatorId = gameRoom.CreatorId,
             Players = gameRoom.Players.Select(MapToPlayerDto).ToList(),
             Status = gameRoom.Status,
-            SelectedCategories = gameRoom.SelectedCategories,
+            SelectedCategories = new List<CategoryDto>(), // Empty for backward compatibility
             CurrentTurn = gameRoom.CurrentTurn,
             CreatedAt = gameRoom.CreatedAt,
             CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
@@ -248,7 +300,7 @@ public class GameController : ControllerBase
             CreatorId = gameRow["creator_player_id"]?.ToString() ?? "",
             Players = players,
             Status = (Rock_Rivals_BackEnd.Enums.GameStatus)(Convert.ToInt32(gameRow["current_state"] ?? 1)),
-            SelectedCategories = new List<int>(), // Will be populated when categories are added
+            SelectedCategories = new List<CategoryDto>(), // Will be populated when categories are added
             CurrentTurn = 0,
             CreatedAt = Convert.ToDateTime(gameRow["entry_date"] ?? DateTime.Now),
             CurrentPlayerId = players.FirstOrDefault(p => p.IsCreator)?.Id,

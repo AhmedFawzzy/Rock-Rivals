@@ -68,7 +68,7 @@ public class GameApiService
             CreatorId = dto.CreatorId,
             Players = dto.Players.Select(MapToPlayer).ToList(),
             Status = dto.Status,
-            SelectedCategories = dto.SelectedCategories,
+            SelectedCategories = dto.SelectedCategories.Select(MapToCategory).ToList(),
             CurrentTurn = dto.CurrentTurn,
             CreatedAt = dto.CreatedAt,
             CurrentPlayerId = dto.CurrentPlayerId,
@@ -90,6 +90,19 @@ public class GameApiService
             Status = dto.Status
         };
     }
+
+    private static Category MapToCategory(CategoryDto dto)
+    {
+        return new Category
+        {
+            Id = dto.Id,
+            Name = dto.Name,
+            Description = dto.Description,
+            QuestionCount = dto.QuestionCount,
+            ImageFileName = dto.ImageFileName,
+            ImageUrl = dto.ImageUrl
+        };
+    }
 }
 
 // DTOs for API communication
@@ -108,7 +121,7 @@ public class GameRoomDto
     public string CreatorId { get; set; } = string.Empty;
     public List<PlayerDto> Players { get; set; } = new();
     public GameStatus Status { get; set; }
-    public List<int> SelectedCategories { get; set; } = new();
+    public List<CategoryDto> SelectedCategories { get; set; } = new();
     public int CurrentTurn { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? CurrentPlayerId { get; set; }
@@ -125,4 +138,14 @@ public class PlayerDto
     public bool IsCreator { get; set; }
     public int JoinOrder { get; set; }
     public PlayerStatus Status { get; set; }
+}
+
+public class CategoryDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public int QuestionCount { get; set; }
+    public string? ImageFileName { get; set; }
+    public string? ImageUrl { get; set; }
 }

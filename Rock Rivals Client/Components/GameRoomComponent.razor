@@ -293,10 +293,8 @@
                 {
                     Console.WriteLine($"Loaded {allCategories.Count} total categories");
                     
-                    // Filter to only the selected categories
-                    selectedCategories = allCategories
-                        .Where(c => GameRoom.SelectedCategories.Contains(c.Id))
-                        .ToList();
+                    // Use the selected categories directly from the game room
+                    selectedCategories = GameRoom.SelectedCategories.ToList();
                     
                     Console.WriteLine($"Found {selectedCategories.Count} selected categories: {string.Join(", ", selectedCategories.Select(c => c.Name))}");
                 }

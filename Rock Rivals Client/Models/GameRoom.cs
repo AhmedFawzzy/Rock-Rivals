@@ -21,7 +21,7 @@ public class GameRoom
     public string CreatorId { get; set; } = string.Empty;
     public List<Player> Players { get; set; } = new();
     public GameStatus Status { get; set; } = GameStatus.Waiting;
-    public List<int> SelectedCategories { get; set; } = new();
+    public List<Category> SelectedCategories { get; set; } = new();
     public int CurrentTurn { get; set; } = 0;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? CurrentPlayerId { get; set; }

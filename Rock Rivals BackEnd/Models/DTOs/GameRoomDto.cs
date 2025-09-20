@@ -9,7 +9,7 @@ public class GameRoomDto
     public string CreatorId { get; set; } = string.Empty;
     public List<PlayerDto> Players { get; set; } = new();
     public GameStatus Status { get; set; }
-    public List<int> SelectedCategories { get; set; } = new();
+    public List<CategoryDto> SelectedCategories { get; set; } = new();
     public int CurrentTurn { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? CurrentPlayerId { get; set; }
