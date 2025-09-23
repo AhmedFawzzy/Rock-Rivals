@@ -44,6 +44,54 @@ public class GameHub : Hub
         return $"https://www.rockrivals.app{imageFileName}";
     }
 
+    private async Task<Models.DTOs.GameRoomDto> MapToGameRoomDtoAsync(Rock_Rivals_BackEnd.Models.Game.GameRoom gameRoom)
+    {
+        var categoryDtos = new List<Models.DTOs.CategoryDto>();
+        
+        // Fetch full category objects for each selected category ID
+        foreach (var categoryId in gameRoom.SelectedCategories)
+        {
+            var category = await _questionService.GetCategoryByIdAsync(categoryId);
+            if (category != null)
+            {
+                var questions = await _questionService.GetQuestionsByCategoryAsync(categoryId);
+                categoryDtos.Add(new Models.DTOs.CategoryDto
+                {
+                    Id = category.Id,
+                    Name = category.Name,
+                    Description = category.Description,
+                    QuestionCount = questions.Count,
+                    ImageFileName = category.Image,
+                    ImageUrl = GetImageUrl(category.Image)
+                });
+            }
+        }
+
+        return new Models.DTOs.GameRoomDto
+        {
+            Code = gameRoom.Code,
+            Name = gameRoom.Name,
+            CreatorId = gameRoom.CreatorId,
+            Players = gameRoom.Players.Select(p => new Models.DTOs.PlayerDto
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Score = p.Score,
+                IsCreator = p.IsCreator,
+                JoinOrder = p.JoinOrder,
+                Status = p.Status
+            }).ToList(),
+            Status = gameRoom.Status,
+            SelectedCategories = categoryDtos,
+            CurrentTurn = gameRoom.CurrentTurn,
+            CreatedAt = gameRoom.CreatedAt,
+            CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
+            CurrentPhase = gameRoom.GameState.CurrentPhase,
+            MaxPlayers = gameRoom.MaxPlayers,
+            IsPublic = gameRoom.IsPublic
+        };
+    }
+
     public override async Task OnConnectedAsync()
     {
         _logger.LogInformation($"Client connected: {Context.ConnectionId}");
@@ -136,11 +184,14 @@ public class GameHub : Hub
             // Log game creation
             await _gameStateLogger.LogGameCreatedAsync(gameRoom, userId ?? "");
             
+            // Convert to DTO to include full category objects (empty for regular game creation)
+            var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+            
             await Clients.Caller.SendAsync("GameCreated", new
             {
                 GameCode = gameRoom.Code,
                 Player = creator,
-                GameRoom = gameRoom
+                GameRoom = gameRoomDto
             });
         }
         catch (Exception ex)
@@ -177,11 +228,14 @@ public class GameHub : Hub
             await _playerService.SetPlayerConnectionAsync(creator.Id, Context.ConnectionId);
             await Groups.AddToGroupAsync(Context.ConnectionId, gameRoom.Code);
             
+            // Convert to DTO to include full category objects
+            var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+            
             await Clients.Caller.SendAsync("GameCreated", new
             {
                 GameCode = gameRoom.Code,
                 Player = creator,
-                GameRoom = gameRoom
+                GameRoom = gameRoomDto
             });
         }
         catch (Exception ex)
