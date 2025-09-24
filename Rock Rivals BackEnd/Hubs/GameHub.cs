@@ -289,17 +289,20 @@ public class GameHub : Hub
             // Log player join
             await _gameStateLogger.LogPlayerJoinedAsync(gameRoom, newPlayer);
 
+            // Convert to DTO to include full category objects
+            var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+
             // Notify all players about the new player and send updated game room
             await Clients.Group(gameCode).SendAsync("PlayerJoined", newPlayer);
                         
             // Send updated game room to all players (including the new player)
-                        await Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoom);
+            await Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoomDto);
                         
             // Send current game state to the new player
-                        await Clients.Caller.SendAsync("GameJoined", new
-                        {
+            await Clients.Caller.SendAsync("GameJoined", new
+            {
                 Player = newPlayer,
-                GameRoom = gameRoom
+                GameRoom = gameRoomDto
             });
 
             // If the game is in progress, send current turn information to the rejoining player
