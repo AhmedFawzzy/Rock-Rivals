@@ -72,7 +72,7 @@ public class GameApiService
             CurrentTurn = dto.CurrentTurn,
             CreatedAt = dto.CreatedAt,
             CurrentPlayerId = dto.CurrentPlayerId,
-            CurrentPhase = dto.CurrentPhase.ToString(),
+            CurrentPhase = dto.CurrentPhase,
             MaxPlayers = dto.MaxPlayers,
             IsPublic = dto.IsPublic
         };

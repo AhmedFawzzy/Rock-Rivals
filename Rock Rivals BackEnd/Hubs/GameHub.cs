@@ -293,9 +293,11 @@ public class GameHub : Hub
             var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
 
             // Notify all players about the new player and send updated game room
+            _logger.LogInformation($"Sending PlayerJoined event to group {gameCode} for player {newPlayer.Name}");
             await Clients.Group(gameCode).SendAsync("PlayerJoined", newPlayer);
                         
             // Send updated game room to all players (including the new player)
+            _logger.LogInformation($"Sending GameRoomUpdated event to group {gameCode} with {gameRoomDto.SelectedCategories.Count} categories");
             await Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoomDto);
                         
             // Send current game state to the new player
@@ -413,10 +415,14 @@ public class GameHub : Hub
                 // Log game start
                 await _gameStateLogger.LogGameStartedAsync(gameRoom);
                 
+                // Get categories with questions for the selected categories
+                var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+                
                 await Clients.Group(gameCode).SendAsync("GameStarted", new
                 {
                     GameRoom = gameRoom,
-                    CurrentPlayer = currentPlayer
+                    CurrentPlayer = currentPlayer,
+                    CategoriesWithQuestions = categoriesWithQuestions
                 });
 
                 // Use the new game state service to start the first turn (creator starts)
@@ -670,7 +676,8 @@ public class GameHub : Hub
                 // Send updated game room to all remaining players
                 if (updatedGameRoom != null)
                 {
-                    await Clients.Group(gameCode).SendAsync("GameRoomUpdated", updatedGameRoom);
+                    var gameRoomDto = await MapToGameRoomDtoAsync(updatedGameRoom);
+                    await Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoomDto);
                 }
                 
             await Clients.Caller.SendAsync("GameLeft");
@@ -869,6 +876,40 @@ public class GameHub : Hub
         {
             _logger.LogError($"Error handling player timeout: {ex.Message}");
         }
+    }
+
+    private async Task<List<object>> GetCategoriesWithQuestionsAsync(List<int> categoryIds)
+    {
+        var categoriesWithQuestions = new List<object>();
+        
+        foreach (var categoryId in categoryIds)
+        {
+            var category = await _questionService.GetCategoryByIdAsync(categoryId);
+            if (category != null)
+            {
+                var questions = await _questionService.GetQuestionsByCategoryAsync(categoryId);
+                categoriesWithQuestions.Add(new
+                {
+                    Id = category.Id,
+                    Name = category.Name,
+                    Description = category.Description,
+                    Image = category.Image,
+                    QuestionCount = questions.Count,
+                    Questions = questions.Select(q => new
+                    {
+                        Id = q.Id,
+                        CategoryId = q.CategoryId,
+                        Question = q.Question,
+                        Answers = q.Answers,
+                        CorrectAnswerIndex = q.CorrectAnswerIndex,
+                        Points = q.Points,
+                        IsUsed = q.IsUsed
+                    }).ToList()
+                });
+            }
+        }
+        
+        return categoriesWithQuestions;
     }
 
     private Models.Game.Player? GetNextAvailablePlayerToAnswer(Models.Game.GameRoom gameRoom, string currentPlayerId)

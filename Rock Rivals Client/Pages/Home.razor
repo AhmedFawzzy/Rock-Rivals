@@ -406,25 +406,14 @@
             errorMessage = "";
             StateHasChanged();
             
-            // Create game using API - backend will get creator name from JWT token
-            var gameRoom = await GameApiService.CreateGameWithCategoriesAsync(selectedCategoryIds.ToArray(), gameName, maxPlayers, isPublic);
+            // Get the current user's display name
+            var creatorName = AuthService.CurrentUser?.DisplayName ?? "Unknown User";
             
-            if (gameRoom != null)
-            {
-                // Set the current game room and player
-                currentGameRoom = gameRoom;
-                currentPlayer = gameRoom.Players.FirstOrDefault(p => p.IsCreator);
-                
-                // The game was created via API, so we just need to ensure SignalR connection
-                // The GameHub will handle the connection when needed for real-time features
-                
-                // Trigger the GameCreated event to update UI
-                OnGameCreated(gameRoom);
-            }
-            else
-            {
-                errorMessage = "Failed to create game. Please try again.";
-            }
+            // Create game using SignalR - this will trigger GameCreated event automatically
+            await GameHub.CreateGameWithCategoriesAsync(creatorName, selectedCategoryIds.ToArray(), gameName, maxPlayers, isPublic);
+            
+            // The GameCreated event will be triggered automatically by the SignalR hub
+            // No need to manually set currentGameRoom or currentPlayer here
         }
         catch (Exception ex)
         {
@@ -674,11 +663,14 @@
     {
         Console.WriteLine($"Home.razor: OnGameRoomUpdated called. Total players: {updatedGameRoom.Players.Count}");
         
+        // Store the old player count before updating
+        var oldPlayerCount = currentGameRoom?.Players.Count ?? 0;
+        
         // Update the current game room with the server's version
         currentGameRoom = updatedGameRoom;
         
         // Show a message if a new player joined (rejoined)
-        if (updatedGameRoom.Players.Count > (currentGameRoom?.Players.Count ?? 0))
+        if (updatedGameRoom.Players.Count > oldPlayerCount)
         {
             var newPlayer = updatedGameRoom.Players.Last();
             

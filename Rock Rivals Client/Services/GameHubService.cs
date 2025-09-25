@@ -7,6 +7,12 @@ using Microsoft.JSInterop;
 
 namespace Rock_Rivals_Client.Services;
 
+/// <summary>
+/// GameHubService handles SignalR communication with the backend GameHub.
+/// Updated to handle full category objects (with names, descriptions, images) instead of just category IDs.
+/// Events that now include full category data: GameCreated, GameJoined, GameRoomUpdated, GameStarted, CategoriesSelected
+/// </summary>
+
 public class GameHubService : IAsyncDisposable
 {
     private HubConnection? _hubConnection;
@@ -116,14 +122,18 @@ public class GameHubService : IAsyncDisposable
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             try
             {
-            var gameData = JsonSerializer.Deserialize<GameCreatedData>(JsonSerializer.Serialize(data), options);
-            if (gameData != null)
-            {
-                CurrentPlayer = gameData.Player;
-                CurrentGameRoom = gameData.GameRoom;
-                GameCreated?.Invoke(gameData.GameRoom);
-            }
-                Console.WriteLine($"GameCreated: {JsonSerializer.Serialize(gameData)}");
+                var gameData = JsonSerializer.Deserialize<GameCreatedData>(JsonSerializer.Serialize(data), options);
+                if (gameData != null)
+                {
+                    CurrentPlayer = gameData.Player;
+                    CurrentGameRoom = gameData.GameRoom;
+                    Console.WriteLine($"GameCreated: Player {gameData.Player.Name} created game with {gameData.GameRoom.SelectedCategories?.Count ?? 0} categories");
+                    GameCreated?.Invoke(gameData.GameRoom);
+                }
+                else
+                {
+                    Console.WriteLine("Failed to deserialize GameCreated data");
+                }
             }
             catch(Exception ex)
             {
@@ -131,7 +141,6 @@ public class GameHubService : IAsyncDisposable
                 Console.WriteLine($"Raw data: {JsonSerializer.Serialize(data)}");
                 Error?.Invoke($"Failed to process game creation: {ex.Message}");
             }
-            
         });
 
         _hubConnection.On<object>("PlayerJoined", (data) =>
@@ -179,7 +188,7 @@ public class GameHubService : IAsyncDisposable
                 var gameData = JsonSerializer.Deserialize<GameJoinedData>(json, options);
                 if (gameData != null)
                 {
-                    Console.WriteLine($"GameJoined: Player {gameData.Player.Name} (ID: {gameData.Player.Id})");
+                    Console.WriteLine($"GameJoined: Player {gameData.Player.Name} (ID: {gameData.Player.Id}) joined game with {gameData.GameRoom.SelectedCategories?.Count ?? 0} categories");
                     CurrentPlayer = gameData.Player;
                     CurrentGameRoom = gameData.GameRoom;
                     GameJoined?.Invoke(gameData.Player);
@@ -192,11 +201,13 @@ public class GameHubService : IAsyncDisposable
             catch (Exception ex)
             {
                 Console.WriteLine($"Error deserializing GameJoined data: {ex.Message}");
+                Console.WriteLine($"Raw data: {json}");
             }
         });
 
         _hubConnection.On<List<Category>>("CategoriesSelected", (categories) =>
         {
+            Console.WriteLine($"CategoriesSelected: {categories?.Count ?? 0} categories selected");
             CategoriesSelected?.Invoke(categories);
         });
 
@@ -204,13 +215,28 @@ public class GameHubService : IAsyncDisposable
         {
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             var json = JsonSerializer.Serialize(data);
-            var jsonDoc = JsonDocument.Parse(json);
-            var gameRoomJson = jsonDoc.RootElement.GetProperty("gameRoom").GetRawText();
-            var gameRoom = JsonSerializer.Deserialize<GameRoom>(gameRoomJson, options);
-            if (gameRoom != null)
+            Console.WriteLine($"GameStarted raw data: {json}");
+            
+            try
             {
-                CurrentGameRoom = gameRoom;
-                GameStarted?.Invoke(gameRoom);
+                var jsonDoc = JsonDocument.Parse(json);
+                var gameRoomJson = jsonDoc.RootElement.GetProperty("gameRoom").GetRawText();
+                var gameRoom = JsonSerializer.Deserialize<GameRoom>(gameRoomJson, options);
+                if (gameRoom != null)
+                {
+                    CurrentGameRoom = gameRoom;
+                    Console.WriteLine($"GameStarted: Game room updated with {gameRoom.SelectedCategories?.Count ?? 0} categories");
+                    GameStarted?.Invoke(gameRoom);
+                }
+                else
+                {
+                    Console.WriteLine("Failed to deserialize GameStarted gameRoom data");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error deserializing GameStarted data: {ex.Message}");
+                Console.WriteLine($"Raw data: {json}");
             }
         });
 
@@ -299,6 +325,7 @@ public class GameHubService : IAsyncDisposable
                     CurrentGameRoom = updatedGameRoom;
                     Console.WriteLine($"GameHubService: Game room updated. Total players: {CurrentGameRoom.Players.Count}");
                     Console.WriteLine($"Players: {string.Join(", ", CurrentGameRoom.Players.Select(p => $"{p.Name}({p.Id})"))}");
+                    Console.WriteLine($"Categories: {CurrentGameRoom.SelectedCategories?.Count ?? 0} categories available");
                     GameRoomUpdated?.Invoke(updatedGameRoom);
                 }
                 else
@@ -309,6 +336,7 @@ public class GameHubService : IAsyncDisposable
             catch (Exception ex)
             {
                 Console.WriteLine($"Error deserializing GameRoomUpdated data: {ex.Message}");
+                Console.WriteLine($"Raw data: {json}");
             }
         });
 
