@@ -415,12 +415,15 @@ public class GameHub : Hub
                 // Log game start
                 await _gameStateLogger.LogGameStartedAsync(gameRoom);
                 
+                // Convert to DTO to include full category objects instead of IDs
+                var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+                
                 // Get categories with questions for the selected categories
                 var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
                 
                 await Clients.Group(gameCode).SendAsync("GameStarted", new
                 {
-                    GameRoom = gameRoom,
+                    GameRoom = gameRoomDto,
                     CurrentPlayer = currentPlayer,
                     CategoriesWithQuestions = categoriesWithQuestions
                 });
