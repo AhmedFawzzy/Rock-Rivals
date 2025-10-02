@@ -451,7 +451,16 @@ public class GameStateService : IGameStateService
         await _hubContext.Clients.Group(gameCode).SendAsync("QuestionEnded", results);
 
         // Also send GameRoomUpdated to ensure all components get the updated scores
-        await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoom);
+        var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+        var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+        
+        await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
+        {
+            GameRoom = gameRoomDto,
+            CurrentPlayer = currentPlayer,
+            CategoriesWithQuestions = categoriesWithQuestions
+        });
 
         // Wait for results to be displayed
         await Task.Delay(4000);
@@ -590,7 +599,16 @@ public class GameStateService : IGameStateService
         await _hubContext.Clients.Group(gameCode).SendAsync("PlayerDisconnected", playerId);
         
         // Send updated game room to all remaining players
-        await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoom);
+        var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+        var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+        
+        await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
+        {
+            GameRoom = gameRoomDto,
+            CurrentPlayer = currentPlayer,
+            CategoriesWithQuestions = categoriesWithQuestions
+        });
         
         _logger.LogInformation($"Player {player.Name} removed from game {gameCode}. Players remaining: {gameRoom.Players.Count}");
     }
@@ -768,7 +786,16 @@ public class GameStateService : IGameStateService
         await _hubContext.Clients.Group(gameCode).SendAsync("GameEnded", gameEndResults);
 
         // Also send updated game room status
-        await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoom);
+        var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+        var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+        
+        await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
+        {
+            GameRoom = gameRoomDto,
+            CurrentPlayer = currentPlayer,
+            CategoriesWithQuestions = categoriesWithQuestions
+        });
 
         _logger.LogInformation($"Game {gameCode} ended. Winner(s): {string.Join(", ", winners.Select(w => w.PlayerName))}");
     }
@@ -824,5 +851,95 @@ public class GameStateService : IGameStateService
             _storage.RemoveGameRoom(gameCode);
             _logger.LogInformation($"Game {gameCode} removed after grace period expired");
         }
+    }
+
+    private string GetImageUrl(string? imageFileName)
+    {
+        if (string.IsNullOrEmpty(imageFileName))
+            return string.Empty;
+        
+        return $"https://www.rockrivals.app{imageFileName}";
+    }
+
+    private async Task<Models.DTOs.GameRoomDto> MapToGameRoomDtoAsync(Rock_Rivals_BackEnd.Models.Game.GameRoom gameRoom)
+    {
+        var categoryDtos = new List<Models.DTOs.CategoryDto>();
+        
+        // Fetch full category objects for each selected category ID
+        foreach (var categoryId in gameRoom.SelectedCategories)
+        {
+            var category = await _questionService.GetCategoryByIdAsync(categoryId);
+            if (category != null)
+            {
+                var questions = await _questionService.GetQuestionsByCategoryAsync(categoryId);
+                categoryDtos.Add(new Models.DTOs.CategoryDto
+                {
+                    Id = category.Id,
+                    Name = category.Name,
+                    Description = category.Description,
+                    QuestionCount = questions.Count,
+                    ImageFileName = category.Image,
+                    ImageUrl = GetImageUrl(category.Image)
+                });
+            }
+        }
+
+        return new Models.DTOs.GameRoomDto
+        {
+            Code = gameRoom.Code,
+            Name = gameRoom.Name,
+            CreatorId = gameRoom.CreatorId,
+            Players = gameRoom.Players.Select(p => new Models.DTOs.PlayerDto
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Score = p.Score,
+                IsCreator = p.IsCreator,
+                JoinOrder = p.JoinOrder,
+                Status = p.Status
+            }).ToList(),
+            Status = gameRoom.Status,
+            SelectedCategories = categoryDtos,
+            CurrentTurn = gameRoom.CurrentTurn,
+            CreatedAt = gameRoom.CreatedAt,
+            CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
+            CurrentPhase = gameRoom.GameState.CurrentPhase,
+            MaxPlayers = gameRoom.MaxPlayers,
+            IsPublic = gameRoom.IsPublic
+        };
+    }
+
+    private async Task<List<object>> GetCategoriesWithQuestionsAsync(List<int> categoryIds)
+    {
+        var categoriesWithQuestions = new List<object>();
+        
+        foreach (var categoryId in categoryIds)
+        {
+            var category = await _questionService.GetCategoryByIdAsync(categoryId);
+            if (category != null)
+            {
+                var questions = await _questionService.GetQuestionsByCategoryAsync(categoryId);
+                categoriesWithQuestions.Add(new
+                {
+                    Id = category.Id,
+                    Name = category.Name,
+                    Description = category.Description,
+                    Image = category.Image,
+                    QuestionCount = questions.Count,
+                    Questions = questions.Select(q => new
+                    {
+                        Id = q.Id,
+                        CategoryId = q.CategoryId,
+                        Question = q.Question,
+                        Answers = q.Answers,
+                        CorrectAnswerIndex = q.CorrectAnswerIndex,
+                        Points = q.Points,
+                        IsUsed = q.IsUsed
+                    }).ToList()
+                });
+            }
+        }
+        
+        return categoriesWithQuestions;
     }
 }

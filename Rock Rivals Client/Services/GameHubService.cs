@@ -46,7 +46,7 @@ public class GameHubService : IAsyncDisposable
     
     // New backend-driven events
     public event Action<string, string, int, DateTime>? TimerStarted;
-    public event Action<string, string, int>? TimerUpdate; // New event for synchronized timer updates
+    public event Action<string, string, int, int>? TimerUpdate; // New event for synchronized timer updates (type, playerId, remainingSeconds, maxDuration)
     public event Action<string, string>? TimerCancelled;
     public event Action? AllTimersCancelled;
     public event Action<string, string, string>? PlayerTimedOut;
@@ -406,7 +406,8 @@ public class GameHubService : IAsyncDisposable
             var type = jsonDoc.RootElement.GetProperty("type").GetString() ?? "";
             var playerId = jsonDoc.RootElement.GetProperty("playerId").GetString() ?? "";
             var remainingSeconds = jsonDoc.RootElement.GetProperty("remainingSeconds").GetInt32();
-            TimerUpdate?.Invoke(type, playerId, remainingSeconds);
+            var maxDuration = jsonDoc.RootElement.GetProperty("maxDuration").GetInt32();
+            TimerUpdate?.Invoke(type, playerId, remainingSeconds, maxDuration);
         });
 
         _hubConnection.On<object>("TimerCancelled", (data) =>

@@ -335,6 +335,7 @@ public class TimerService : ITimerService
                     Type = timerType,
                     PlayerId = playerId,
                     RemainingSeconds = remaining,
+                    MaxDuration = duration,
                     ServerTime = DateTime.UtcNow
                 });
                 

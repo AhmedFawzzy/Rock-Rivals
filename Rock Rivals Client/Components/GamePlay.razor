@@ -456,16 +456,18 @@
             Type = type,
             PlayerId = playerId,
             Duration = duration,
-            RemainingSeconds = duration // Initialize with full duration
+            RemainingSeconds = duration, // Initialize with full duration
+            MaxDuration = duration // Set max duration
         };
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private void OnTimerUpdate(string type, string playerId, int remainingSeconds)
+    private void OnTimerUpdate(string type, string playerId, int remainingSeconds, int maxDuration)
     {
         if (currentTimer?.Type == type && currentTimer.PlayerId == playerId)
         {
             currentTimer.RemainingSeconds = remainingSeconds;
+            currentTimer.MaxDuration = maxDuration;
             _ = InvokeAsync(StateHasChanged);
         }
     }
@@ -679,8 +681,9 @@
         public string PlayerId { get; set; } = "";
         public int Duration { get; set; }
         public int RemainingSeconds { get; set; }
+        public int MaxDuration { get; set; }
         
-        public double ProgressPercentage => Duration > 0 ? ((double)RemainingSeconds / Duration) * 100 : 0;
+        public double ProgressPercentage => MaxDuration > 0 ? ((double)RemainingSeconds / MaxDuration) * 100 : 0;
     }
 
     private class PlayerScoreUpdate

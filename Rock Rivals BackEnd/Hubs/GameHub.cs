@@ -297,8 +297,16 @@ public class GameHub : Hub
             await Clients.Group(gameCode).SendAsync("PlayerJoined", newPlayer);
                         
             // Send updated game room to all players (including the new player)
+            var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+            var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+            
             _logger.LogInformation($"Sending GameRoomUpdated event to group {gameCode} with {gameRoomDto.SelectedCategories.Count} categories");
-            await Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoomDto);
+            await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
+            {
+                GameRoom = gameRoomDto,
+                CurrentPlayer = currentPlayer,
+                CategoriesWithQuestions = categoriesWithQuestions
+            });
                         
             // Send current game state to the new player
             await Clients.Caller.SendAsync("GameJoined", new
@@ -682,7 +690,15 @@ public class GameHub : Hub
                 if (updatedGameRoom != null)
                 {
                     var gameRoomDto = await MapToGameRoomDtoAsync(updatedGameRoom);
-                    await Clients.Group(gameCode).SendAsync("GameRoomUpdated", gameRoomDto);
+                    var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+                    var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(updatedGameRoom.SelectedCategories);
+                    
+                    await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
+                    {
+                        GameRoom = gameRoomDto,
+                        CurrentPlayer = currentPlayer,
+                        CategoriesWithQuestions = categoriesWithQuestions
+                    });
                 }
                 
             await Clients.Caller.SendAsync("GameLeft");
