@@ -331,10 +331,12 @@ public class GameHub : Hub
                         var questionForClients = new
                         {
                             Id = question.Id,
+                            CategoryId = question.CategoryId,
                             Question = question.Question,
-                            Answers = question.Answers.Select((a, index) => new { Index = index, Text = a.Text }).ToList(),
-                            CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-                            Points = question.Points
+                            Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
+                            CorrectAnswerIndex = question.CorrectAnswerIndex,
+                            Points = question.Points,
+                            IsUsed = _questionService.IsQuestionUsed(question.Id, gameCode)
                         };
 
                         await Clients.Caller.SendAsync("QuestionSelected", questionForClients);
