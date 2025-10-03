@@ -452,7 +452,7 @@ public class GameStateService : IGameStateService
 
         // Also send GameRoomUpdated to ensure all components get the updated scores
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
-        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, gameCode);
         var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
         
         await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
@@ -600,7 +600,7 @@ public class GameStateService : IGameStateService
         
         // Send updated game room to all remaining players
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
-        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, gameCode);
         var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
         
         await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
@@ -787,7 +787,7 @@ public class GameStateService : IGameStateService
 
         // Also send updated game room status
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
-        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+        var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, gameCode);
         var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
         
         await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
@@ -909,7 +909,7 @@ public class GameStateService : IGameStateService
         };
     }
 
-    private async Task<List<object>> GetCategoriesWithQuestionsAsync(List<int> categoryIds)
+    private async Task<List<object>> GetCategoriesWithQuestionsAsync(List<int> categoryIds, string gameCode)
     {
         var categoriesWithQuestions = new List<object>();
         
@@ -934,7 +934,7 @@ public class GameStateService : IGameStateService
                         Answers = q.Answers,
                         CorrectAnswerIndex = q.CorrectAnswerIndex,
                         Points = q.Points,
-                        IsUsed = q.IsUsed
+                        IsUsed = _questionService.IsQuestionUsed(q.Id, gameCode)
                     }).ToList()
                 });
             }

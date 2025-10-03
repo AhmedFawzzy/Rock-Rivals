@@ -298,7 +298,7 @@ public class GameHub : Hub
                         
             // Send updated game room to all players (including the new player)
             var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
-            var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+            var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, gameCode);
             
             _logger.LogInformation($"Sending GameRoomUpdated event to group {gameCode} with {gameRoomDto.SelectedCategories.Count} categories");
             await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
@@ -429,7 +429,7 @@ public class GameHub : Hub
                 var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
                 
                 // Get categories with questions for the selected categories
-                var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories);
+                var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, gameCode);
                 
                 await Clients.Group(gameCode).SendAsync("GameStarted", new
                 {
@@ -691,7 +691,7 @@ public class GameHub : Hub
                 {
                     var gameRoomDto = await MapToGameRoomDtoAsync(updatedGameRoom);
                     var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
-                    var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(updatedGameRoom.SelectedCategories);
+                    var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(updatedGameRoom.SelectedCategories, gameCode);
                     
                     await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
                     {
@@ -899,7 +899,7 @@ public class GameHub : Hub
         }
     }
 
-    private async Task<List<object>> GetCategoriesWithQuestionsAsync(List<int> categoryIds)
+    private async Task<List<object>> GetCategoriesWithQuestionsAsync(List<int> categoryIds, string gameCode)
     {
         var categoriesWithQuestions = new List<object>();
         
@@ -924,7 +924,7 @@ public class GameHub : Hub
                         Answers = q.Answers,
                         CorrectAnswerIndex = q.CorrectAnswerIndex,
                         Points = q.Points,
-                        IsUsed = q.IsUsed
+                        IsUsed = _questionService.IsQuestionUsed(q.Id, gameCode)
                     }).ToList()
                 });
             }
