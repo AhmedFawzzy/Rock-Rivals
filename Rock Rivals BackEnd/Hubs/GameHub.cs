@@ -344,7 +344,7 @@ public class GameHub : Hub
                             Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
                             CorrectAnswerIndex = question.CorrectAnswerIndex,
                             Points = question.Points,
-                            IsUsed = _questionService.IsQuestionUsed(question.Id, gameCode)
+                            IsUsed = true // Question is being used now
                         };
 
                         await Clients.Caller.SendAsync("QuestionSelected", questionForClients);
