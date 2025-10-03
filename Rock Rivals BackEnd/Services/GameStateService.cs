@@ -301,6 +301,9 @@ public class GameStateService : IGameStateService
             _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "player_answered"));
         }
 
+        // Compute next player to answer (if any)
+        var nextPlayer = GetNextAvailablePlayerToAnswer(gameRoom, playerId);
+
         // Notify all players about the answer
         await _hubContext.Clients.Group(gameCode).SendAsync("PlayerAnswered", new
         {
@@ -309,7 +312,9 @@ public class GameStateService : IGameStateService
             IsCorrect = isCorrect,
             Message = isCorrect 
                 ? $"{player.Name} answered correctly! ✓ (+{question.Points} points)"
-                : $"{player.Name} answered incorrectly ✗"
+                : $"{player.Name} answered incorrectly ✗",
+            NextPlayerId = nextPlayer?.Id,
+            NextPlayerName = nextPlayer?.Name
         });
 
         // If correct answer, immediately show the correct answer to all players
@@ -388,13 +393,18 @@ public class GameStateService : IGameStateService
             _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "player_answered"));
         }
 
+        // Compute next player to answer (if any)
+        var nextPlayer = GetNextAvailablePlayerToAnswer(gameRoom, playerId);
+
         // Notify all players about the timeout (treat as incorrect answer)
         await _hubContext.Clients.Group(gameCode).SendAsync("PlayerAnswered", new
         {
             PlayerId = playerId,
             PlayerName = player.Name,
             IsCorrect = false,
-            Message = $"{player.Name} timed out ⏰ (treated as incorrect)"
+            Message = $"{player.Name} timed out ⏰ (treated as incorrect)",
+            NextPlayerId = nextPlayer?.Id,
+            NextPlayerName = nextPlayer?.Name
         });
 
         // Wait a moment for UI feedback (same as incorrect answers)
@@ -404,6 +414,37 @@ public class GameStateService : IGameStateService
         await MoveToNextPlayerOrEndQuestion(gameCode);
 
         return true;
+    }
+
+    private Models.Game.Player? GetNextAvailablePlayerToAnswer(Models.Game.GameRoom gameRoom, string currentPlayerId)
+    {
+        var orderedPlayers = gameRoom.Players
+            .Where(p => p.Status != PlayerStatus.Disconnected)
+            .OrderBy(p => p.JoinOrder)
+            .ToList();
+
+        if (orderedPlayers.Count == 0)
+        {
+            return null;
+        }
+
+        int startIndex = orderedPlayers.FindIndex(p => p.Id == currentPlayerId);
+        if (startIndex < 0)
+        {
+            startIndex = -1;
+        }
+
+        for (int step = 1; step <= orderedPlayers.Count; step++)
+        {
+            int idx = (startIndex + step) % orderedPlayers.Count;
+            var candidate = orderedPlayers[idx];
+            if (!gameRoom.GameState.PlayersAnswered.Contains(candidate.Id))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     public async Task<bool> EndQuestion(string gameCode, bool playerContinues = false, string continuingPlayerId = "")
