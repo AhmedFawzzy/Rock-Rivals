@@ -684,7 +684,7 @@ public class GameHub : Hub
                 // Get the updated game room after the player left
             var updatedGameRoom = _storage.GetGameRoom(gameCode);
                 
-            await Clients.Group(gameCode).SendAsync("PlayerLeft", player.Id);
+            await Clients.Group(gameCode).SendAsync("PlayerLeft", player);
                 
                 // Send updated game room to all remaining players
                 if (updatedGameRoom != null)

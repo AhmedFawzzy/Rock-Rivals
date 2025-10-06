@@ -287,13 +287,27 @@ public class GameHubService : IAsyncDisposable
             QuestionEnded?.Invoke(results);
         });
 
-        _hubConnection.On<string>("PlayerLeft", (playerId) =>
+        _hubConnection.On<object>("PlayerLeft", (data) =>
         {
-            if (CurrentGameRoom != null)
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var json = JsonSerializer.Serialize(data);
+            
+            try
             {
-                CurrentGameRoom.Players.RemoveAll(p => p.Id == playerId);
+                var player = JsonSerializer.Deserialize<Player>(json, options);
+                if (player != null)
+                {
+                    if (CurrentGameRoom != null)
+                    {
+                        CurrentGameRoom.Players.RemoveAll(p => p.Id == player.Id);
+                    }
+                    PlayerLeft?.Invoke(player.Id);
+                }
             }
-            PlayerLeft?.Invoke(playerId);
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error deserializing PlayerLeft data: {ex.Message}");
+            }
         });
 
         _hubConnection.On<string>("PlayerDisconnected", (playerId) =>
