@@ -309,11 +309,90 @@ public class GameHub : Hub
             });
                         
             // Send current game state to the new player
-            await Clients.Caller.SendAsync("GameJoined", new
+            var gameJoinedData = new
             {
                 Player = newPlayer,
                 GameRoom = gameRoomDto
-            });
+            };
+
+            // If game is in progress, include current phase and active question
+            if (gameRoom.Status == GameStatus.InProgress)
+            {
+                var currentPhase = gameRoom.GameState.CurrentPhase.ToString();
+                object? activeQuestion = null;
+
+                // If there's an active question, include it
+                if (gameRoom.GameState.CurrentQuestionId.HasValue && 
+                    gameRoom.GameState.CurrentPhase == TurnPhase.AnsweringQuestion)
+                {
+                    var question = _questionService.GetQuestionById(gameRoom.GameState.CurrentQuestionId.Value);
+                    if (question != null)
+                    {
+                        activeQuestion = new
+                        {
+                            Id = question.Id,
+                            CategoryId = question.CategoryId,
+                            Question = question.Question,
+                            Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
+                            CorrectAnswerIndex = question.CorrectAnswerIndex,
+                            Points = question.Points,
+                            IsUsed = true
+                        };
+                    }
+                }
+
+                await Clients.Caller.SendAsync("GameJoined", new
+                {
+                    Player = newPlayer,
+                    GameRoom = gameRoomDto,
+                    CurrentPhase = currentPhase,
+                    ActiveQuestion = activeQuestion
+                });
+            }
+            else if (gameRoom.Status == GameStatus.Ended)
+            {
+                // Calculate final scores and rankings for ended game
+                var finalScores = gameRoom.Players
+                    .OrderByDescending(p => p.Score)
+                    .ThenBy(p => p.JoinOrder)
+                    .Select((p, index) => new
+                    {
+                        Rank = index + 1,
+                        PlayerId = p.Id,
+                        PlayerName = p.Name,
+                        Score = p.Score,
+                        IsCreator = p.IsCreator
+                    })
+                    .ToList();
+
+                // Determine winner(s)
+                var highestScore = finalScores.FirstOrDefault()?.Score ?? 0;
+                var winners = finalScores.Where(p => p.Score == highestScore).ToList();
+
+                // Create game end results with phase field
+                var gameEndResults = new
+                {
+                    GameCode = gameCode,
+                    GameName = gameRoom.Name,
+                    FinalScores = finalScores,
+                    Winners = winners,
+                    TotalQuestions = gameRoom.UsedQuestionIds.Count,
+                    GameDuration = DateTime.UtcNow - gameRoom.CreatedAt,
+                    EndedAt = DateTime.UtcNow
+                };
+
+                await Clients.Caller.SendAsync("GameJoined", new
+                {
+                    Player = newPlayer,
+                    GameRoom = gameRoomDto,
+                    CurrentPhase = "Ended",
+                    GameEndResults = gameEndResults
+                });
+            }
+            else
+            {
+                await Clients.Caller.SendAsync("GameJoined", gameJoinedData);
+            }
 
             // If the game is in progress, send current turn information to the rejoining player
             if (gameRoom.Status == GameStatus.InProgress)

@@ -637,7 +637,7 @@ public class GameStateService : IGameStateService
         _storage.UpdateGameRoom(gameRoom);
 
         // Notify other players
-        await _hubContext.Clients.Group(gameCode).SendAsync("PlayerDisconnected", playerId);
+        await _hubContext.Clients.Group(gameCode).SendAsync("PlayerDisconnected", player);
         
         // Send updated game room to all remaining players
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);

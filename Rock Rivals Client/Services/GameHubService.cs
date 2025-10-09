@@ -189,6 +189,14 @@ public class GameHubService : IAsyncDisposable
                 if (gameData != null)
                 {
                     Console.WriteLine($"GameJoined: Player {gameData.Player.Name} (ID: {gameData.Player.Id}) joined game with {gameData.GameRoom.SelectedCategories?.Count ?? 0} categories");
+                    if (!string.IsNullOrEmpty(gameData.CurrentPhase))
+                    {
+                        Console.WriteLine($"GameJoined: Current phase: {gameData.CurrentPhase}");
+                    }
+                    if (gameData.ActiveQuestion != null)
+                    {
+                        Console.WriteLine($"GameJoined: Active question included");
+                    }
                     CurrentPlayer = gameData.Player;
                     CurrentGameRoom = gameData.GameRoom;
                     GameJoined?.Invoke(gameData.Player);
@@ -310,18 +318,30 @@ public class GameHubService : IAsyncDisposable
             }
         });
 
-        _hubConnection.On<string>("PlayerDisconnected", (playerId) =>
+        _hubConnection.On<object>("PlayerDisconnected", (data) =>
         {
-            if (CurrentGameRoom != null)
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var json = JsonSerializer.Serialize(data);
+            Console.WriteLine($"PlayerDisconnected raw data: {json}");
+            
+            try
             {
-                var player = CurrentGameRoom.Players.FirstOrDefault(p => p.Id == playerId);
+                var player = JsonSerializer.Deserialize<Player>(json, options);
                 if (player != null)
                 {
-                    CurrentGameRoom.Players.Remove(player);
-                    Console.WriteLine($"GameHubService: Player {player.Name} disconnected and removed from CurrentGameRoom. Total players: {CurrentGameRoom.Players.Count}");
+                    if (CurrentGameRoom != null)
+                    {
+                        CurrentGameRoom.Players.RemoveAll(p => p.Id == player.Id);
+                        Console.WriteLine($"GameHubService: Player {player.Name} disconnected and removed from CurrentGameRoom. Total players: {CurrentGameRoom.Players.Count}");
+                    }
+                    PlayerDisconnected?.Invoke(player.Id); // Still invoke with ID for existing subscribers
                 }
             }
-            PlayerDisconnected?.Invoke(playerId);
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error deserializing PlayerDisconnected data: {ex.Message}");
+                Console.WriteLine($"Raw data: {json}");
+            }
         });
 
         _hubConnection.On<object>("GameRoomUpdated", (data) =>
@@ -705,5 +725,7 @@ public class GameHubService : IAsyncDisposable
     {
         public Player Player { get; set; } = new();
         public GameRoom GameRoom { get; set; } = new();
+        public string? CurrentPhase { get; set; }
+        public object? ActiveQuestion { get; set; }
     }
 } 
