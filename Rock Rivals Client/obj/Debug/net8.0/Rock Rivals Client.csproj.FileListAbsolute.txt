@@ -3280,7 +3280,7 @@ D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\Rock Rivals Clien
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\refint\Rock Rivals Client.dll
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\Rock Rivals Client.pdb
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\ref\Rock Rivals Client.dll
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-8fv30mxjc6.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-fotj0oy4un.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-tntrozefeb.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\scopedcss\Components\LoginComponent.razor.rz.scp.css
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-p3r2iw99sr.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-53jwk2e4j6.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-4y6hsnx1g3.gz

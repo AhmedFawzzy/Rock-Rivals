@@ -1,0 +1,146 @@
+@page "/test-google-login"
+@using Rock_Rivals_Client.Services
+@using Rock_Rivals_Client.Models
+@inject AuthService AuthService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Test Google Login</PageTitle>
+
+<div class="container mt-5">
+    <h2>Test Google Login</h2>
+    
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert @(isError ? "alert-danger" : "alert-success")" role="alert">
+            @message
+        </div>
+    }
+
+    <div class="row">
+        <div class="col-md-6">
+            <h4>Method 1: Direct API Test</h4>
+            <button class="btn btn-primary" @onclick="TestDirectApi">Test Direct API Call</button>
+            <p class="mt-2 text-muted">This will test the API endpoint directly with a mock token.</p>
+        </div>
+        
+        <div class="col-md-6">
+            <h4>Method 2: Google Sign-In</h4>
+            <button class="btn btn-success" @onclick="TestGoogleSignIn">Test Google Sign-In</button>
+            <p class="mt-2 text-muted">This will trigger the actual Google Sign-In flow.</p>
+        </div>
+    </div>
+
+    @if (authResponse != null)
+    {
+        <div class="mt-4">
+            <h4>Authentication Response:</h4>
+            <div class="bg-light p-3">
+                <p><strong>Token:</strong> @authResponse.Token</p>
+                <p><strong>User ID:</strong> @authResponse.User.Id</p>
+                <p><strong>Email:</strong> @authResponse.User.Email</p>
+                <p><strong>Display Name:</strong> @authResponse.User.DisplayName</p>
+                <p><strong>Expires At:</strong> @authResponse.ExpiresAt</p>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string message = string.Empty;
+    private bool isError = false;
+    private AuthResponse? authResponse;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("googleAuth.initializeGoogleSignIn");
+            await JSRuntime.InvokeVoidAsync("googleAuth.addGoogleSignInListener", DotNetObjectReference.Create(this));
+        }
+        catch (Exception ex)
+        {
+            message = $"Google Sign-In initialization error: {ex.Message}";
+            isError = true;
+        }
+    }
+
+    private async Task TestDirectApi()
+    {
+        try
+        {
+            message = "Testing direct API call...";
+            isError = false;
+            StateHasChanged();
+
+            // Test with a mock token (this will fail but show us the API response)
+            authResponse = await AuthService.GoogleTokenLoginAsync("mock_token_for_testing");
+            
+            if (authResponse != null)
+            {
+                message = "API call successful!";
+                isError = false;
+            }
+            else
+            {
+                message = "API call failed - check console for details";
+                isError = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            isError = true;
+        }
+    }
+
+    private async Task TestGoogleSignIn()
+    {
+        try
+        {
+            message = "Triggering Google Sign-In...";
+            isError = false;
+            StateHasChanged();
+
+            await JSRuntime.InvokeVoidAsync("googleAuth.triggerGoogleSignIn");
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            isError = true;
+        }
+    }
+
+    [JSInvokable]
+    public async Task HandleGoogleSignIn(string idToken)
+    {
+        try
+        {
+            message = "Processing Google Sign-In response...";
+            isError = false;
+            StateHasChanged();
+
+            authResponse = await AuthService.GoogleTokenLoginAsync(idToken);
+            
+            if (authResponse != null)
+            {
+                message = "Google Sign-In successful!";
+                isError = false;
+            }
+            else
+            {
+                message = "Google Sign-In failed - check console for details";
+                isError = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            isError = true;
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+}

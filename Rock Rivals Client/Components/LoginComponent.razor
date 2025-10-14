@@ -80,6 +80,17 @@
         {
             errorMessage = GetErrorMessage(error);
         }
+
+        // Initialize Google Sign-In
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("googleAuth.initializeGoogleSignIn");
+            await JSRuntime.InvokeVoidAsync("googleAuth.addGoogleSignInListener", DotNetObjectReference.Create(this));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Google Sign-In initialization error: {ex.Message}");
+        }
     }
 
     private string GetErrorMessage(string error)
@@ -144,12 +155,33 @@
             errorMessage = string.Empty;
             StateHasChanged();
 
-            // Get the backend URL and redirect to Google OAuth
-            var backendUrl = "https://localhost:7298"; // You might want to make this configurable
-            var googleAuthUrl = $"{backendUrl}/api/v2/login/google";
-            
-            // Redirect to Google OAuth
-            Navigation.NavigateTo(googleAuthUrl, forceLoad: true);
+            // Trigger Google Sign-In popup using ID token approach
+            await JSRuntime.InvokeVoidAsync("googleAuth.triggerGoogleSignIn");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "An error occurred during Google Sign-In";
+            Console.WriteLine($"Google Sign-In error: {ex.Message}");
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public async Task HandleGoogleSignIn(string idToken)
+    {
+        try
+        {
+            var result = await AuthService.GoogleTokenLoginAsync(idToken);
+            if (result != null)
+            {
+                // Login successful - the AuthService will handle token storage and state update
+                Console.WriteLine("Google Sign-In successful, authentication state should be updated");
+            }
+            else
+            {
+                errorMessage = "Google Sign-In failed. Please try again.";
+            }
         }
         catch (Exception ex)
         {
@@ -337,3 +369,4 @@
         flex-shrink: 0;
     }
 </style>
+

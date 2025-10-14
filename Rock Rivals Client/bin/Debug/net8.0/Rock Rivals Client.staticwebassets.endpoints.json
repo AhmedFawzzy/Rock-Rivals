@@ -3,7 +3,7 @@
   "ManifestType": "Build",
   "Endpoints": [
     {
-      "Route": "Rock Rivals Client.bqqht83wt4.styles.css",
+      "Route": "Rock Rivals Client.b9lwzulzoa.styles.css",
       "AssetFile": "Rock Rivals Client.styles.css",
       "Selectors": [],
       "ResponseHeaders": [
@@ -17,7 +17,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "4653"
+          "Value": "8319"
         },
         {
           "Name": "Content-Type",
@@ -25,21 +25,21 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"bdE0GsmdoprDL8OS+iTJTXauBkwQFWCrYJOA2YEKanc=\""
+          "Value": "\"n372ZgPBwsh1tMC7WVktvA66GXyiduE17q+3BerxU/E=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 04 Sep 2025 09:58:00 GMT"
+          "Value": "Fri, 10 Oct 2025 12:39:25 GMT"
         }
       ],
       "EndpointProperties": [
         {
           "Name": "fingerprint",
-          "Value": "bqqht83wt4"
+          "Value": "b9lwzulzoa"
         },
         {
           "Name": "integrity",
-          "Value": "sha256-bdE0GsmdoprDL8OS+iTJTXauBkwQFWCrYJOA2YEKanc="
+          "Value": "sha256-n372ZgPBwsh1tMC7WVktvA66GXyiduE17q+3BerxU/E="
         },
         {
           "Name": "label",
@@ -62,7 +62,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "4653"
+          "Value": "8319"
         },
         {
           "Name": "Content-Type",
@@ -70,17 +70,17 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"bdE0GsmdoprDL8OS+iTJTXauBkwQFWCrYJOA2YEKanc=\""
+          "Value": "\"n372ZgPBwsh1tMC7WVktvA66GXyiduE17q+3BerxU/E=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 04 Sep 2025 09:58:00 GMT"
+          "Value": "Fri, 10 Oct 2025 12:39:25 GMT"
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-bdE0GsmdoprDL8OS+iTJTXauBkwQFWCrYJOA2YEKanc="
+          "Value": "sha256-n372ZgPBwsh1tMC7WVktvA66GXyiduE17q+3BerxU/E="
         }
       ]
     },
@@ -5753,7 +5753,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "128360"
+          "Value": "134044"
         },
         {
           "Name": "Content-Type",
@@ -5761,17 +5761,17 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"AWOvFZ5Kt+HZGDcUyoIIP9FbCD2HCv+bkv5Yl8BiLlE=\""
+          "Value": "\"oeQT39k5HUpEpUEwElR71HCH47HE7xdi7N8G+CZeHus=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 08 Oct 2025 09:55:18 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:57 GMT"
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-AWOvFZ5Kt+HZGDcUyoIIP9FbCD2HCv+bkv5Yl8BiLlE="
+          "Value": "sha256-oeQT39k5HUpEpUEwElR71HCH47HE7xdi7N8G+CZeHus="
         }
       ]
     },
@@ -5782,7 +5782,7 @@
         {
           "Name": "Content-Encoding",
           "Value": "gzip",
-          "Quality": "0.000011649173"
+          "Quality": "0.000011131891"
         }
       ],
       "ResponseHeaders": [
@@ -5800,7 +5800,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "85842"
+          "Value": "89831"
         },
         {
           "Name": "Content-Type",
@@ -5808,15 +5808,15 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"JQRmStiZbyQyf1giE5USGcVCe9NipCV9Px9/yV1MWmw=\""
+          "Value": "\"Fv/autNdYBkonraPiiJqVDY9dyT2mV31+ACbSiv+MRg=\""
         },
         {
           "Name": "ETag",
-          "Value": "W/\"AWOvFZ5Kt+HZGDcUyoIIP9FbCD2HCv+bkv5Yl8BiLlE=\""
+          "Value": "W/\"oeQT39k5HUpEpUEwElR71HCH47HE7xdi7N8G+CZeHus=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 02 Oct 2025 10:52:46 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:57 GMT"
         },
         {
           "Name": "Vary",
@@ -5826,7 +5826,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-AWOvFZ5Kt+HZGDcUyoIIP9FbCD2HCv+bkv5Yl8BiLlE="
+          "Value": "sha256-oeQT39k5HUpEpUEwElR71HCH47HE7xdi7N8G+CZeHus="
         }
       ]
     },
@@ -5849,7 +5849,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "85842"
+          "Value": "89831"
         },
         {
           "Name": "Content-Type",
@@ -5857,11 +5857,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"JQRmStiZbyQyf1giE5USGcVCe9NipCV9Px9/yV1MWmw=\""
+          "Value": "\"Fv/autNdYBkonraPiiJqVDY9dyT2mV31+ACbSiv+MRg=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 02 Oct 2025 10:52:46 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:57 GMT"
         },
         {
           "Name": "Vary",
@@ -5871,7 +5871,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-JQRmStiZbyQyf1giE5USGcVCe9NipCV9Px9/yV1MWmw="
+          "Value": "sha256-Fv/autNdYBkonraPiiJqVDY9dyT2mV31+ACbSiv+MRg="
         }
       ]
     },
@@ -5890,7 +5890,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "273173"
+          "Value": "286485"
         },
         {
           "Name": "Content-Type",
@@ -5898,17 +5898,17 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"1KnAZvNlUxF9l2yNrpR4IAMTGygCGBhCp1Q9RW85HUA=\""
+          "Value": "\"S2gMsSwaX3yutWMtHLkeBfLCe19eaEn0jYKmWESdGdc=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 08 Oct 2025 09:55:18 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:57 GMT"
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-1KnAZvNlUxF9l2yNrpR4IAMTGygCGBhCp1Q9RW85HUA="
+          "Value": "sha256-S2gMsSwaX3yutWMtHLkeBfLCe19eaEn0jYKmWESdGdc="
         }
       ]
     },
@@ -5919,7 +5919,7 @@
         {
           "Name": "Content-Encoding",
           "Value": "gzip",
-          "Quality": "0.000011592456"
+          "Quality": "0.000010971649"
         }
       ],
       "ResponseHeaders": [
@@ -5937,7 +5937,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "86262"
+          "Value": "91143"
         },
         {
           "Name": "Content-Type",
@@ -5945,15 +5945,15 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"an56Q9AWygFTXVxeEjFxmQlxfzq1eUiVYIar82eAI9U=\""
+          "Value": "\"G7suf20TlARqXaQQV9+YtEibWJd5mC3SXTzXc07W5no=\""
         },
         {
           "Name": "ETag",
-          "Value": "W/\"1KnAZvNlUxF9l2yNrpR4IAMTGygCGBhCp1Q9RW85HUA=\""
+          "Value": "W/\"S2gMsSwaX3yutWMtHLkeBfLCe19eaEn0jYKmWESdGdc=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 02 Oct 2025 10:52:47 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:57 GMT"
         },
         {
           "Name": "Vary",
@@ -5963,7 +5963,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-1KnAZvNlUxF9l2yNrpR4IAMTGygCGBhCp1Q9RW85HUA="
+          "Value": "sha256-S2gMsSwaX3yutWMtHLkeBfLCe19eaEn0jYKmWESdGdc="
         }
       ]
     },
@@ -5986,7 +5986,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "86262"
+          "Value": "91143"
         },
         {
           "Name": "Content-Type",
@@ -5994,11 +5994,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"an56Q9AWygFTXVxeEjFxmQlxfzq1eUiVYIar82eAI9U=\""
+          "Value": "\"G7suf20TlARqXaQQV9+YtEibWJd5mC3SXTzXc07W5no=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 02 Oct 2025 10:52:47 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:57 GMT"
         },
         {
           "Name": "Vary",
@@ -6008,7 +6008,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-an56Q9AWygFTXVxeEjFxmQlxfzq1eUiVYIar82eAI9U="
+          "Value": "sha256-G7suf20TlARqXaQQV9+YtEibWJd5mC3SXTzXc07W5no="
         }
       ]
     },
@@ -28229,17 +28229,17 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"6fLhK2cvpJtcH2s0w04LfXwRK41y42uqNN8dDiazCi0=\""
+          "Value": "\"bOWJDco8Gr8ZPkMjd+ZvSPyEghKdp76Ye208BnSrnIA=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 08 Oct 2025 09:55:18 GMT"
+          "Value": "Tue, 14 Oct 2025 07:22:37 GMT"
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-6fLhK2cvpJtcH2s0w04LfXwRK41y42uqNN8dDiazCi0="
+          "Value": "sha256-bOWJDco8Gr8ZPkMjd+ZvSPyEghKdp76Ye208BnSrnIA="
         }
       ]
     },
@@ -28250,7 +28250,7 @@
         {
           "Name": "Content-Encoding",
           "Value": "gzip",
-          "Quality": "0.000105932203"
+          "Quality": "0.000107898144"
         }
       ],
       "ResponseHeaders": [
@@ -28268,7 +28268,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "9439"
+          "Value": "9267"
         },
         {
           "Name": "Content-Type",
@@ -28276,15 +28276,15 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"SsQPvLzmangWbujyEE7vikGtKygCDz8MT/NZu0FMy3s=\""
+          "Value": "\"38aSHmQ0U2ISWknfkM0Okc+3W0I6XEu2YQa4Mb4GX94=\""
         },
         {
           "Name": "ETag",
-          "Value": "W/\"6fLhK2cvpJtcH2s0w04LfXwRK41y42uqNN8dDiazCi0=\""
+          "Value": "W/\"bOWJDco8Gr8ZPkMjd+ZvSPyEghKdp76Ye208BnSrnIA=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 02 Oct 2025 10:52:50 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:57 GMT"
         },
         {
           "Name": "Vary",
@@ -28294,7 +28294,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-6fLhK2cvpJtcH2s0w04LfXwRK41y42uqNN8dDiazCi0="
+          "Value": "sha256-bOWJDco8Gr8ZPkMjd+ZvSPyEghKdp76Ye208BnSrnIA="
         }
       ]
     },
@@ -28317,7 +28317,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "9439"
+          "Value": "9267"
         },
         {
           "Name": "Content-Type",
@@ -28325,11 +28325,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"SsQPvLzmangWbujyEE7vikGtKygCDz8MT/NZu0FMy3s=\""
+          "Value": "\"38aSHmQ0U2ISWknfkM0Okc+3W0I6XEu2YQa4Mb4GX94=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 02 Oct 2025 10:52:50 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:57 GMT"
         },
         {
           "Name": "Vary",
@@ -28339,7 +28339,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-SsQPvLzmangWbujyEE7vikGtKygCDz8MT/NZu0FMy3s="
+          "Value": "sha256-38aSHmQ0U2ISWknfkM0Okc+3W0I6XEu2YQa4Mb4GX94="
         }
       ]
     },
@@ -30535,6 +30535,51 @@
       ]
     },
     {
+      "Route": "index.3u4n7qemtg.html",
+      "AssetFile": "index.html",
+      "Selectors": [],
+      "ResponseHeaders": [
+        {
+          "Name": "Accept-Ranges",
+          "Value": "bytes"
+        },
+        {
+          "Name": "Cache-Control",
+          "Value": "max-age=31536000, immutable"
+        },
+        {
+          "Name": "Content-Length",
+          "Value": "1068"
+        },
+        {
+          "Name": "Content-Type",
+          "Value": "text/html"
+        },
+        {
+          "Name": "ETag",
+          "Value": "\"xRh++xNO07i9iQd9d9FC3d17s1tbxl+da0UUHc4TPXk=\""
+        },
+        {
+          "Name": "Last-Modified",
+          "Value": "Fri, 10 Oct 2025 12:21:40 GMT"
+        }
+      ],
+      "EndpointProperties": [
+        {
+          "Name": "fingerprint",
+          "Value": "3u4n7qemtg"
+        },
+        {
+          "Name": "integrity",
+          "Value": "sha256-xRh++xNO07i9iQd9d9FC3d17s1tbxl+da0UUHc4TPXk="
+        },
+        {
+          "Name": "label",
+          "Value": "index.html"
+        }
+      ]
+    },
+    {
       "Route": "index.html",
       "AssetFile": "index.html",
       "Selectors": [],
@@ -30549,7 +30594,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "1102"
+          "Value": "1068"
         },
         {
           "Name": "Content-Type",
@@ -30557,23 +30602,23 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"Qge64u9f8yyDFjAzKt0I7iA/ELPtiBXREvuIC+s7da4=\""
+          "Value": "\"xRh++xNO07i9iQd9d9FC3d17s1tbxl+da0UUHc4TPXk=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 11 Sep 2025 09:29:51 GMT"
+          "Value": "Fri, 10 Oct 2025 12:21:40 GMT"
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-Qge64u9f8yyDFjAzKt0I7iA/ELPtiBXREvuIC+s7da4="
+          "Value": "sha256-xRh++xNO07i9iQd9d9FC3d17s1tbxl+da0UUHc4TPXk="
         }
       ]
     },
     {
-      "Route": "index.ugqv9atips.html",
-      "AssetFile": "index.html",
+      "Route": "js/google-auth.6340h0k6es.js",
+      "AssetFile": "js/google-auth.js",
       "Selectors": [],
       "ResponseHeaders": [
         {
@@ -30586,33 +30631,33 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "1102"
+          "Value": "2905"
         },
         {
           "Name": "Content-Type",
-          "Value": "text/html"
+          "Value": "text/javascript"
         },
         {
           "Name": "ETag",
-          "Value": "\"Qge64u9f8yyDFjAzKt0I7iA/ELPtiBXREvuIC+s7da4=\""
+          "Value": "\"soWEBU03dHNl/9fHGEQVwg0Z9fCGTKMc6qPs6r60mW0=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 11 Sep 2025 09:29:51 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:52 GMT"
         }
       ],
       "EndpointProperties": [
         {
           "Name": "fingerprint",
-          "Value": "ugqv9atips"
+          "Value": "6340h0k6es"
         },
         {
           "Name": "integrity",
-          "Value": "sha256-Qge64u9f8yyDFjAzKt0I7iA/ELPtiBXREvuIC+s7da4="
+          "Value": "sha256-soWEBU03dHNl/9fHGEQVwg0Z9fCGTKMc6qPs6r60mW0="
         },
         {
           "Name": "label",
-          "Value": "index.html"
+          "Value": "js/google-auth.js"
         }
       ]
     },
@@ -30631,7 +30676,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "2474"
+          "Value": "2905"
         },
         {
           "Name": "Content-Type",
@@ -30639,62 +30684,17 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"MYaA0TqXc+0hQvyKBNZzS3fEKYC9hZs+oZ356p4/rPs=\""
+          "Value": "\"soWEBU03dHNl/9fHGEQVwg0Z9fCGTKMc6qPs6r60mW0=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Thu, 11 Sep 2025 12:13:35 GMT"
+          "Value": "Fri, 10 Oct 2025 13:09:52 GMT"
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-MYaA0TqXc+0hQvyKBNZzS3fEKYC9hZs+oZ356p4/rPs="
-        }
-      ]
-    },
-    {
-      "Route": "js/google-auth.pyd2vxfloo.js",
-      "AssetFile": "js/google-auth.js",
-      "Selectors": [],
-      "ResponseHeaders": [
-        {
-          "Name": "Accept-Ranges",
-          "Value": "bytes"
-        },
-        {
-          "Name": "Cache-Control",
-          "Value": "max-age=31536000, immutable"
-        },
-        {
-          "Name": "Content-Length",
-          "Value": "2474"
-        },
-        {
-          "Name": "Content-Type",
-          "Value": "text/javascript"
-        },
-        {
-          "Name": "ETag",
-          "Value": "\"MYaA0TqXc+0hQvyKBNZzS3fEKYC9hZs+oZ356p4/rPs=\""
-        },
-        {
-          "Name": "Last-Modified",
-          "Value": "Thu, 11 Sep 2025 12:13:35 GMT"
-        }
-      ],
-      "EndpointProperties": [
-        {
-          "Name": "fingerprint",
-          "Value": "pyd2vxfloo"
-        },
-        {
-          "Name": "integrity",
-          "Value": "sha256-MYaA0TqXc+0hQvyKBNZzS3fEKYC9hZs+oZ356p4/rPs="
-        },
-        {
-          "Name": "label",
-          "Value": "js/google-auth.js"
+          "Value": "sha256-soWEBU03dHNl/9fHGEQVwg0Z9fCGTKMc6qPs6r60mW0="
         }
       ]
     },

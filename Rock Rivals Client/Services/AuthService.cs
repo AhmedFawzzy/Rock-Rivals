@@ -150,6 +150,57 @@ public class AuthService
         }
     }
 
+    public async Task<AuthResponse?> GoogleTokenLoginAsync(string idToken)
+    {
+        try
+        {
+            var request = new { IdToken = idToken };
+            var json = JsonSerializer.Serialize(request);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+            
+            var response = await _httpClient.PostAsync("api/v2/login/google-token-login", content);
+            
+            if (response.IsSuccessStatusCode)
+            {
+                var responseContent = await response.Content.ReadAsStringAsync();
+                _logger.LogInformation("Google login response: {Content}", responseContent);
+                
+                // Parse the response manually since it doesn't match AuthResponse structure
+                using var document = JsonDocument.Parse(responseContent);
+                var root = document.RootElement;
+                
+                var authResponse = new AuthResponse
+                {
+                    Token = root.GetProperty("access_token").GetString() ?? "",
+                    RefreshToken = "", // Not provided in this endpoint
+                    ExpiresAt = DateTime.UtcNow.AddSeconds(3600), // 1 hour from now
+                    User = new UserInfo
+                    {
+                        Id = root.GetProperty("user").GetProperty("id").GetString() ?? "",
+                        Email = root.GetProperty("user").GetProperty("email").GetString() ?? "",
+                        DisplayName = root.GetProperty("user").GetProperty("displayName").GetString() ?? "",
+                        CreatedAt = DateTime.UtcNow, // Not provided in response
+                        LastLoginAt = DateTime.UtcNow
+                    }
+                };
+                
+                await SetAuthStateAsync(authResponse);
+                return authResponse;
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogWarning("Google login failed: {StatusCode} - {Error}", response.StatusCode, errorContent);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during Google login");
+        }
+
+        return null;
+    }
+
     public async Task<UserInfo?> GetCurrentUserAsync()
     {
         try
@@ -296,3 +347,4 @@ public class LocalStorageService : ILocalStorageService
         }
     }
 }
+

@@ -1,0 +1,1978 @@
+{
+    "openapi": "3.0.1",
+    "info": {
+      "title": "Rock Rivals BackEnd",
+      "version": "1.0"
+    },
+    "paths": {
+      "/api/Auth/login": {
+        "post": {
+          "tags": [
+            "Auth"
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Auth/register": {
+        "post": {
+          "tags": [
+            "Auth"
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Auth/refresh": {
+        "post": {
+          "tags": [
+            "Auth"
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshTokenRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshTokenRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshTokenRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Auth/logout": {
+        "post": {
+          "tags": [
+            "Auth"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Auth/me": {
+        "get": {
+          "tags": [
+            "Auth"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UserInfo"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UserInfo"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UserInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Category": {
+        "get": {
+          "tags": [
+            "Category"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CategoryDto"
+                    }
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CategoryDto"
+                    }
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CategoryDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Category/{categoryId}": {
+        "get": {
+          "tags": [
+            "Category"
+          ],
+          "parameters": [
+            {
+              "name": "categoryId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CategoryDto"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CategoryDto"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CategoryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Category/{categoryId}/questions": {
+        "get": {
+          "tags": [
+            "Category"
+          ],
+          "parameters": [
+            {
+              "name": "categoryId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            {
+              "name": "gameCode",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/QuestionDto"
+                    }
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/QuestionDto"
+                    }
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/QuestionDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Category/{categoryId}/upload-image": {
+        "post": {
+          "tags": [
+            "Category"
+          ],
+          "parameters": [
+            {
+              "name": "categoryId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "multipart/form-data": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "imageFile": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "encoding": {
+                  "imageFile": {
+                    "style": "form"
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Category/{categoryId}/image": {
+        "delete": {
+          "tags": [
+            "Category"
+          ],
+          "parameters": [
+            {
+              "name": "categoryId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/DataSeeding/seed-all": {
+        "post": {
+          "tags": [
+            "DataSeeding"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/DataSeeding/seed-categories": {
+        "post": {
+          "tags": [
+            "DataSeeding"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/DataSeeding/seed-questions": {
+        "post": {
+          "tags": [
+            "DataSeeding"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/DataSeeding/status": {
+        "get": {
+          "tags": [
+            "DataSeeding"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Game/create": {
+        "post": {
+          "tags": [
+            "Game"
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateGameRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateGameRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateGameRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Game/create-with-categories": {
+        "post": {
+          "tags": [
+            "Game"
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateGameWithCategoriesRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateGameWithCategoriesRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateGameWithCategoriesRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Game/{gameCode}/join": {
+        "post": {
+          "tags": [
+            "Game"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinGameRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinGameRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinGameRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PlayerDto"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PlayerDto"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PlayerDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Game/{gameCode}": {
+        "get": {
+          "tags": [
+            "Game"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GameRoomDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Game/{gameCode}/categories": {
+        "post": {
+          "tags": [
+            "Game"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectCategoriesRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectCategoriesRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectCategoriesRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Game/{gameCode}/start": {
+        "post": {
+          "tags": [
+            "Game"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartGameRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartGameRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartGameRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Game/{gameCode}/players/{playerId}": {
+        "delete": {
+          "tags": [
+            "Game"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "playerId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/GameLogs/game/{gameCode}": {
+        "get": {
+          "tags": [
+            "GameLogs"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "fromTime",
+              "in": "query",
+              "schema": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            {
+              "name": "toTime",
+              "in": "query",
+              "schema": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/GameLogs/recent": {
+        "get": {
+          "tags": [
+            "GameLogs"
+          ],
+          "parameters": [
+            {
+              "name": "count",
+              "in": "query",
+              "schema": {
+                "type": "integer",
+                "format": "int32",
+                "default": 100
+              }
+            },
+            {
+              "name": "eventType",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/GameLogs/events/{eventType}": {
+        "get": {
+          "tags": [
+            "GameLogs"
+          ],
+          "parameters": [
+            {
+              "name": "eventType",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "count",
+              "in": "query",
+              "schema": {
+                "type": "integer",
+                "format": "int32",
+                "default": 50
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                },
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                },
+                "text/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/GameLogEvent"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/GameLogs/game/{gameCode}/export": {
+        "post": {
+          "tags": [
+            "GameLogs"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "format",
+              "in": "query",
+              "schema": {
+                "type": "string",
+                "default": "json"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/GameLogs/game/{gameCode}/stats": {
+        "get": {
+          "tags": [
+            "GameLogs"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/GameLogs/stats": {
+        "get": {
+          "tags": [
+            "GameLogs"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/GameLogs/custom": {
+        "post": {
+          "tags": [
+            "GameLogs"
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomLogRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomLogRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomLogRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Player/check-active-game/{playerId}": {
+        "get": {
+          "tags": [
+            "Player"
+          ],
+          "parameters": [
+            {
+              "name": "playerId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Player/reconnect/{playerId}": {
+        "get": {
+          "tags": [
+            "Player"
+          ],
+          "parameters": [
+            {
+              "name": "playerId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Player/check-current-user-active-game": {
+        "get": {
+          "tags": [
+            "Player"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Player/reconnect-current-user": {
+        "get": {
+          "tags": [
+            "Player"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/": {
+        "get": {
+          "tags": [
+            "Rock Rivals BackEnd"
+          ],
+          "operationId": "GetRoot",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/test": {
+        "get": {
+          "tags": [
+            "Rock Rivals BackEnd"
+          ],
+          "operationId": "TestSignalR",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/Sync/sync-all": {
+        "post": {
+          "tags": [
+            "Sync"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Sync/sync-game/{gameCode}": {
+        "post": {
+          "tags": [
+            "Sync"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Sync/cleanup-completed": {
+        "post": {
+          "tags": [
+            "Sync"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Sync/trigger-sync": {
+        "post": {
+          "tags": [
+            "Sync"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Sync/status": {
+        "get": {
+          "tags": [
+            "Sync"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Sync/status/{gameCode}": {
+        "get": {
+          "tags": [
+            "Sync"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/Sync/handle-change/{gameCode}": {
+        "post": {
+          "tags": [
+            "Sync"
+          ],
+          "parameters": [
+            {
+              "name": "gameCode",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/v2/login/google-token-login": {
+        "post": {
+          "tags": [
+            "TokenAuth"
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleTokenRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleTokenRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleTokenRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "/api/v2/login/apple-token-login": {
+        "post": {
+          "tags": [
+            "TokenAuth"
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleTokenRequest"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleTokenRequest"
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleTokenRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "AnswerDto": {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "text": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "AppleTokenRequest": {
+          "type": "object",
+          "properties": {
+            "idToken": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "AuthResponse": {
+          "type": "object",
+          "properties": {
+            "token": {
+              "type": "string",
+              "nullable": true
+            },
+            "refreshToken": {
+              "type": "string",
+              "nullable": true
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "user": {
+              "$ref": "#/components/schemas/UserInfo"
+            }
+          },
+          "additionalProperties": false
+        },
+        "CategoryDto": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "name": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": {
+              "type": "string",
+              "nullable": true
+            },
+            "questionCount": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "imageFileName": {
+              "type": "string",
+              "nullable": true
+            },
+            "imageUrl": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "CategoryLogInfo": {
+          "type": "object",
+          "properties": {
+            "categoryId": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "categoryName": {
+              "type": "string",
+              "nullable": true
+            },
+            "questionCount": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "usedQuestions": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "imageUrl": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "CreateGameRequest": {
+          "type": "object",
+          "properties": {
+            "creatorName": {
+              "type": "string",
+              "nullable": true
+            },
+            "gameName": {
+              "type": "string",
+              "nullable": true
+            },
+            "maxPlayers": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "isPublic": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "CreateGameWithCategoriesRequest": {
+          "type": "object",
+          "properties": {
+            "gameName": {
+              "type": "string",
+              "nullable": true
+            },
+            "categoryIds": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "nullable": true
+            },
+            "maxPlayers": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "isPublic": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "CustomLogRequest": {
+          "type": "object",
+          "properties": {
+            "gameCode": {
+              "type": "string",
+              "nullable": true
+            },
+            "eventType": {
+              "type": "string",
+              "nullable": true
+            },
+            "eventData": {
+              "nullable": true
+            },
+            "metadata": {
+              "type": "object",
+              "additionalProperties": { },
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "GameLogEvent": {
+          "type": "object",
+          "properties": {
+            "eventId": {
+              "type": "string",
+              "nullable": true
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "gameCode": {
+              "type": "string",
+              "nullable": true
+            },
+            "eventType": {
+              "type": "string",
+              "nullable": true
+            },
+            "gameStatus": {
+              "$ref": "#/components/schemas/GameStatus"
+            },
+            "currentPhase": {
+              "$ref": "#/components/schemas/TurnPhase"
+            },
+            "currentPlayerId": {
+              "type": "string",
+              "nullable": true
+            },
+            "playerCount": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "activePlayers": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "gameCreatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            },
+            "gameDuration": {
+              "type": "string",
+              "format": "date-span",
+              "nullable": true
+            },
+            "eventData": {
+              "nullable": true
+            },
+            "playerDetails": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PlayerLogInfo"
+              },
+              "nullable": true
+            },
+            "selectedCategories": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CategoryLogInfo"
+              },
+              "nullable": true
+            },
+            "currentQuestion": {
+              "$ref": "#/components/schemas/QuestionLogInfo"
+            },
+            "metadata": {
+              "type": "object",
+              "additionalProperties": { },
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "GameRoomDto": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "nullable": true
+            },
+            "name": {
+              "type": "string",
+              "nullable": true
+            },
+            "creatorId": {
+              "type": "string",
+              "nullable": true
+            },
+            "players": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PlayerDto"
+              },
+              "nullable": true
+            },
+            "status": {
+              "$ref": "#/components/schemas/GameStatus"
+            },
+            "selectedCategories": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CategoryDto"
+              },
+              "nullable": true
+            },
+            "currentTurn": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "currentPlayerId": {
+              "type": "string",
+              "nullable": true
+            },
+            "currentPhase": {
+              "$ref": "#/components/schemas/TurnPhase"
+            },
+            "maxPlayers": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "isPublic": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "GameStatus": {
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "type": "integer",
+          "format": "int32"
+        },
+        "GoogleTokenRequest": {
+          "type": "object",
+          "properties": {
+            "idToken": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "JoinGameRequest": {
+          "type": "object",
+          "properties": {
+            "playerName": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "LoginRequest": {
+          "required": [
+            "email",
+            "password"
+          ],
+          "type": "object",
+          "properties": {
+            "email": {
+              "minLength": 1,
+              "type": "string",
+              "format": "email"
+            },
+            "password": {
+              "minLength": 6,
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "PlayerAnswerInfo": {
+          "type": "object",
+          "properties": {
+            "playerId": {
+              "type": "string",
+              "nullable": true
+            },
+            "playerName": {
+              "type": "string",
+              "nullable": true
+            },
+            "answerIndex": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "answerText": {
+              "type": "string",
+              "nullable": true
+            },
+            "isCorrect": {
+              "type": "boolean"
+            },
+            "answeredAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "responseTime": {
+              "type": "string",
+              "format": "date-span"
+            },
+            "pointsAwarded": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "additionalProperties": false
+        },
+        "PlayerDto": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "nullable": true
+            },
+            "name": {
+              "type": "string",
+              "nullable": true
+            },
+            "score": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "isCreator": {
+              "type": "boolean"
+            },
+            "joinOrder": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "status": {
+              "$ref": "#/components/schemas/PlayerStatus"
+            }
+          },
+          "additionalProperties": false
+        },
+        "PlayerLogInfo": {
+          "type": "object",
+          "properties": {
+            "playerId": {
+              "type": "string",
+              "nullable": true
+            },
+            "playerName": {
+              "type": "string",
+              "nullable": true
+            },
+            "score": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "status": {
+              "$ref": "#/components/schemas/PlayerStatus"
+            },
+            "isCreator": {
+              "type": "boolean"
+            },
+            "joinOrder": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "joinedAt": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            },
+            "lastActivity": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            },
+            "connectionId": {
+              "type": "string",
+              "nullable": true
+            },
+            "questionsAnswered": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "correctAnswers": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "additionalProperties": false
+        },
+        "PlayerStatus": {
+          "enum": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "type": "integer",
+          "format": "int32"
+        },
+        "QuestionDto": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "categoryId": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "question": {
+              "type": "string",
+              "nullable": true
+            },
+            "answers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AnswerDto"
+              },
+              "nullable": true
+            },
+            "points": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "isUsed": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "QuestionLogInfo": {
+          "type": "object",
+          "properties": {
+            "questionId": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "categoryId": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "questionText": {
+              "type": "string",
+              "nullable": true
+            },
+            "points": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "correctAnswerIndex": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "answers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true
+            },
+            "selectedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "timeLimit": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "playerAnswers": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/components/schemas/PlayerAnswerInfo"
+              },
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "RefreshTokenRequest": {
+          "required": [
+            "refreshToken"
+          ],
+          "type": "object",
+          "properties": {
+            "refreshToken": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "RegisterRequest": {
+          "required": [
+            "displayName",
+            "email",
+            "password"
+          ],
+          "type": "object",
+          "properties": {
+            "email": {
+              "minLength": 1,
+              "type": "string",
+              "format": "email"
+            },
+            "password": {
+              "minLength": 6,
+              "type": "string"
+            },
+            "displayName": {
+              "maxLength": 50,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "SelectCategoriesRequest": {
+          "type": "object",
+          "properties": {
+            "categoryIds": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "StartGameRequest": {
+          "type": "object",
+          "properties": {
+            "creatorId": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "TurnPhase": {
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "type": "integer",
+          "format": "int32"
+        },
+        "UserInfo": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "nullable": true
+            },
+            "email": {
+              "type": "string",
+              "nullable": true
+            },
+            "displayName": {
+              "type": "string",
+              "nullable": true
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "lastLoginAt": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  }

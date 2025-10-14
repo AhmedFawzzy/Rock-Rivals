@@ -102,8 +102,8 @@
       <RelatedAsset></RelatedAsset>
       <AssetTraitName></AssetTraitName>
       <AssetTraitValue></AssetTraitValue>
-      <Fingerprint>ugqv9atips</Fingerprint>
-      <Integrity>Qge64u9f8yyDFjAzKt0I7iA/ELPtiBXREvuIC+s7da4=</Integrity>
+      <Fingerprint>3u4n7qemtg</Fingerprint>
+      <Integrity>xRh++xNO07i9iQd9d9FC3d17s1tbxl+da0UUHc4TPXk=</Integrity>
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <OriginalItemSpec>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\staticwebassets\index.html'))</OriginalItemSpec>
@@ -120,8 +120,8 @@
       <RelatedAsset></RelatedAsset>
       <AssetTraitName></AssetTraitName>
       <AssetTraitValue></AssetTraitValue>
-      <Fingerprint>pyd2vxfloo</Fingerprint>
-      <Integrity>MYaA0TqXc+0hQvyKBNZzS3fEKYC9hZs+oZ356p4/rPs=</Integrity>
+      <Fingerprint>6340h0k6es</Fingerprint>
+      <Integrity>soWEBU03dHNl/9fHGEQVwg0Z9fCGTKMc6qPs6r60mW0=</Integrity>
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <OriginalItemSpec>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\staticwebassets\js\google-auth.js'))</OriginalItemSpec>
@@ -138,8 +138,8 @@
       <RelatedAsset></RelatedAsset>
       <AssetTraitName>ScopedCss</AssetTraitName>
       <AssetTraitValue>ApplicationBundle</AssetTraitValue>
-      <Fingerprint>bqqht83wt4</Fingerprint>
-      <Integrity>bdE0GsmdoprDL8OS+iTJTXauBkwQFWCrYJOA2YEKanc=</Integrity>
+      <Fingerprint>b9lwzulzoa</Fingerprint>
+      <Integrity>n372ZgPBwsh1tMC7WVktvA66GXyiduE17q+3BerxU/E=</Integrity>
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <OriginalItemSpec>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\staticwebassets\Rock Rivals Client.styles.css'))</OriginalItemSpec>
