@@ -3281,6 +3281,6 @@ D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\refint\Rock Rival
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\Rock Rivals Client.pdb
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\ref\Rock Rivals Client.dll
 D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\scopedcss\Components\LoginComponent.razor.rz.scp.css
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-p3r2iw99sr.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-53jwk2e4j6.gz
-D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-4y6hsnx1g3.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\yzbldzkfhs-o40yd2956s.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\bwwciecb6k-mh9veqtwkt.gz
+D:\ActiveProjs\Rock-Rivals\Rock Rivals Client\obj\Debug\net8.0\compressed\7ysrrb4eff-3f3vg8a5xn.gz

@@ -80,7 +80,10 @@ public class AuthService : IAuthService
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? user.UserName!,
                     CreatedAt = user.CreatedAt,
-                    LastLoginAt = user.LastLoginAt
+                    LastLoginAt = user.LastLoginAt,
+                    Phone = user.Phone,
+                    Mobile = user.Mobile,
+                    DateOfBirth = user.DateOfBirth
                 }
             };
 
@@ -155,7 +158,10 @@ public class AuthService : IAuthService
                     Email = user.Email!,
                     DisplayName = user.DisplayName,
                     CreatedAt = user.CreatedAt,
-                    LastLoginAt = null
+                    LastLoginAt = null,
+                    Phone = user.Phone,
+                    Mobile = user.Mobile,
+                    DateOfBirth = user.DateOfBirth
                 }
             };
 
@@ -215,7 +221,10 @@ public class AuthService : IAuthService
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? user.UserName!,
                     CreatedAt = user.CreatedAt,
-                    LastLoginAt = user.LastLoginAt
+                    LastLoginAt = user.LastLoginAt,
+                    Phone = user.Phone,
+                    Mobile = user.Mobile,
+                    DateOfBirth = user.DateOfBirth
                 }
             };
         }
@@ -267,7 +276,10 @@ public class AuthService : IAuthService
                 Email = user.Email!,
                 DisplayName = user.DisplayName ?? user.UserName!,
                 CreatedAt = user.CreatedAt,
-                LastLoginAt = user.LastLoginAt
+                LastLoginAt = user.LastLoginAt,
+                Phone = user.Phone,
+                Mobile = user.Mobile,
+                DateOfBirth = user.DateOfBirth
             };
         }
         catch (Exception ex)
@@ -293,7 +305,10 @@ public class AuthService : IAuthService
                 Email = user.Email!,
                 DisplayName = user.DisplayName ?? user.UserName!,
                 CreatedAt = user.CreatedAt,
-                LastLoginAt = user.LastLoginAt
+                LastLoginAt = user.LastLoginAt,
+                Phone = user.Phone,
+                Mobile = user.Mobile,
+                DateOfBirth = user.DateOfBirth
             };
         }
         catch (Exception ex)
@@ -481,7 +496,10 @@ public class AuthService : IAuthService
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? user.UserName!,
                     CreatedAt = user.CreatedAt,
-                    LastLoginAt = user.LastLoginAt
+                    LastLoginAt = user.LastLoginAt,
+                    Phone = user.Phone,
+                    Mobile = user.Mobile,
+                    DateOfBirth = user.DateOfBirth
                 }
             };
         }
@@ -644,7 +662,10 @@ public class AuthService : IAuthService
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? user.UserName!,
                     CreatedAt = user.CreatedAt,
-                    LastLoginAt = user.LastLoginAt
+                    LastLoginAt = user.LastLoginAt,
+                    Phone = user.Phone,
+                    Mobile = user.Mobile,
+                    DateOfBirth = user.DateOfBirth
                 }
             };
         }
@@ -667,7 +688,8 @@ public class AuthService : IAuthService
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
+                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
+                       Phone, Mobile, DateOfBirth
                 FROM AspNetUsers 
                 WHERE google_user_id = @GoogleUserId AND is_deleted = 0", connection);
             command.Parameters.AddWithValue("@GoogleUserId", googleUserId);
@@ -698,7 +720,8 @@ public class AuthService : IAuthService
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
+                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
+                       Phone, Mobile, DateOfBirth
                 FROM AspNetUsers 
                 WHERE apple_id = @AppleId AND is_deleted = 0", connection);
             command.Parameters.AddWithValue("@AppleId", appleId);
@@ -729,7 +752,8 @@ public class AuthService : IAuthService
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
+                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
+                       Phone, Mobile, DateOfBirth
                 FROM AspNetUsers 
                 WHERE Email = @Email AND is_deleted = 0", connection);
             command.Parameters.AddWithValue("@Email", email);
@@ -977,7 +1001,8 @@ public class AuthService : IAuthService
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
+                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
+                       Phone, Mobile, DateOfBirth
                 FROM AspNetUsers 
                 WHERE refresh_token = @RefreshToken 
                 AND refresh_token_expiry_time > @CurrentTime
@@ -1220,7 +1245,10 @@ public class AuthService : IAuthService
                 Email = updatedUser.Email!,
                 DisplayName = updatedUser.DisplayName ?? updatedUser.UserName!,
                 CreatedAt = updatedUser.CreatedAt,
-                LastLoginAt = updatedUser.LastLoginAt
+                LastLoginAt = updatedUser.LastLoginAt,
+                Phone = updatedUser.Phone,
+                Mobile = updatedUser.Mobile,
+                DateOfBirth = updatedUser.DateOfBirth
             };
         }
         catch (Exception ex)
@@ -1377,7 +1405,8 @@ public class AuthService : IAuthService
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
+                       google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
+                       Phone, Mobile, DateOfBirth
                 FROM AspNetUsers 
                 WHERE Id = @UserId AND is_deleted = 0", connection);
             command.Parameters.AddWithValue("@UserId", userId);

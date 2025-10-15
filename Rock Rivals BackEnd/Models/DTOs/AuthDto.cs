@@ -44,6 +44,9 @@ public class UserInfo
     public string DisplayName { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }
+    public string? Phone { get; set; }
+    public string? Mobile { get; set; }
+    public DateTime? DateOfBirth { get; set; }
 }
 
 public class RefreshTokenRequest

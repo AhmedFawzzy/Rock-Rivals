@@ -115,7 +115,8 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                 SELECT Id, UserName, Email, EmailConfirmed, PasswordHash, SecurityStamp, 
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
-                       full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar
+                       full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
+                       Phone, Mobile, DateOfBirth
                 FROM AspNetUsers 
                 WHERE Id = @Id", connection);
             command.Parameters.AddWithValue("@Id", userId);
@@ -145,7 +146,8 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                 SELECT Id, UserName, Email, EmailConfirmed, PasswordHash, SecurityStamp, 
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
-                       full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar
+                       full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
+                       Phone, Mobile, DateOfBirth
                 FROM AspNetUsers 
                 WHERE UserName = @UserName", connection);
             command.Parameters.AddWithValue("@UserName", normalizedUserName);
@@ -267,7 +269,8 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                 SELECT Id, UserName, Email, EmailConfirmed, PasswordHash, SecurityStamp, 
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
-                       full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar
+                       full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
+                       Phone, Mobile, DateOfBirth
                 FROM AspNetUsers 
                 WHERE Email = @Email", connection);
             command.Parameters.AddWithValue("@Email", normalizedEmail);
@@ -442,7 +445,8 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                 SELECT u.Id, u.UserName, u.Email, u.EmailConfirmed, u.PasswordHash, u.SecurityStamp, 
                        u.PhoneNumber, u.PhoneNumberConfirmed, u.TwoFactorEnabled, u.LockoutEnabled, 
                        u.AccessFailedCount, u.IsActive, u.entry_date, u.last_login_at, u.full_name_en, 
-                       u.full_name_ar, u.first_name_en, u.first_name_ar, u.last_name_en, u.last_name_ar
+                       u.full_name_ar, u.first_name_en, u.first_name_ar, u.last_name_en, u.last_name_ar,
+                       u.Phone, u.Mobile, u.DateOfBirth
                 FROM AspNetUsers u
                 INNER JOIN AspNetUserRoles ur ON u.Id = ur.UserId
                 INNER JOIN AspNetRoles r ON ur.RoleId = r.Id
@@ -491,7 +495,10 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
             FirstNameEn = GetStringValue(reader, "first_name_en"),
             FirstNameAr = GetStringValue(reader, "first_name_ar"),
             LastNameEn = GetStringValue(reader, "last_name_en"),
-            LastNameAr = GetStringValue(reader, "last_name_ar")
+            LastNameAr = GetStringValue(reader, "last_name_ar"),
+            Phone = GetStringValue(reader, "Phone"),
+            Mobile = GetStringValue(reader, "Mobile"),
+            DateOfBirth = GetNullableDateTimeValue(reader, "DateOfBirth")
         };
     }
 
@@ -817,6 +824,7 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
+                       Phone, Mobile, DateOfBirth,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
                 FROM AspNetUsers", connection);
 
@@ -969,6 +977,7 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
+                       Phone, Mobile, DateOfBirth,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
                 FROM AspNetUsers", connection);
 
@@ -1015,7 +1024,10 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
             AppleId = GetStringValue(reader, "apple_id"),
             IsGoogleUser = GetBooleanValue(reader, "is_google_user"),
             IsAppleUser = GetBooleanValue(reader, "is_apple_user"),
-            IsDeleted = GetBooleanValue(reader, "is_deleted")
+            IsDeleted = GetBooleanValue(reader, "is_deleted"),
+            Phone = GetStringValue(reader, "Phone"),
+            Mobile = GetStringValue(reader, "Mobile"),
+            DateOfBirth = GetNullableDateTimeValue(reader, "DateOfBirth")
         };
     }
 
