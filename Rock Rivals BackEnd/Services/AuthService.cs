@@ -93,13 +93,13 @@ public class AuthService : IAuthService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during login for email: {Email}", request.Email);
-            
+
             // Check if it's a database connection issue
             if (ex.Message.Contains("Data is Null") || ex.Message.Contains("Cannot open database"))
             {
                 throw new InvalidOperationException("Database is not ready. Please run the create_identity_tables.sql script first.");
             }
-            
+
             throw;
         }
     }
@@ -171,13 +171,13 @@ public class AuthService : IAuthService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during registration for email: {Email}", request.Email);
-            
+
             // Check if it's a database connection issue
             if (ex.Message.Contains("Data is Null") || ex.Message.Contains("Cannot open database"))
             {
                 throw new InvalidOperationException("Database is not ready. Please run the create_identity_tables.sql script first.");
             }
-            
+
             throw;
         }
     }
@@ -369,9 +369,14 @@ public class AuthService : IAuthService
                 throw new UnauthorizedAccessException("Invalid Google ID token.");
             }
 
-            // Check if user exists by Google ID using direct database query
+            // Check if user exists by Google ID first (primary search)
             var user = await FindUserByGoogleIdAsync(validPayload.Subject);
-            user = await FindUserByEmailAsync(validPayload.Email);
+
+            // If not found by Google ID, search by email
+            if (user == null)
+            {
+                user = await FindUserByEmailAsync(validPayload.Email);
+            }
 
             if (user == null)
             {
@@ -394,6 +399,7 @@ public class AuthService : IAuthService
                     GoogleUserId = validPayload.Subject,
                     EmailConfirmed = true,
                     EntryDate = DateTime.UtcNow,
+                    RoleName = "Registered",
                     IsApproved = true,
                     IsDataCompleted = false,
                     CountryId = 222, // Default country ID
@@ -409,13 +415,26 @@ public class AuthService : IAuthService
                     throw new InvalidOperationException($"User creation failed: {errors}");
                 }
 
+                // Assign "Registered" role to new user
+                var roleResult = await _userManager.AddToRoleAsync(user, "Registered");
+                if (!roleResult.Succeeded)
+                {
+                    var errors = string.Join(", ", roleResult.Errors.Select(e => e.Description));
+                    _logger.LogWarning("Failed to assign 'Registered' role to new Google user: {Errors}", errors);
+                    // Continue even if role assignment fails - user is still created
+                }
+                else
+                {
+                    _logger.LogInformation("Successfully assigned 'Registered' role to new Google user: {UserId}", user.Id);
+                }
+
                 // Add Google login provider
-                var addLoginResult = await _userManager.AddLoginAsync(user, 
+                var addLoginResult = await _userManager.AddLoginAsync(user,
                     new UserLoginInfo("Google", validPayload.Subject, "Google"));
-                
+
                 if (!addLoginResult.Succeeded)
                 {
-                    _logger.LogWarning("Failed to add Google login: {Errors}", 
+                    _logger.LogWarning("Failed to add Google login: {Errors}",
                         string.Join(", ", addLoginResult.Errors.Select(e => e.Description)));
                 }
             }
@@ -431,12 +450,13 @@ public class AuthService : IAuthService
                     updated = true;
                 }
 
-                if (string.IsNullOrEmpty(user.DisplayName) && !string.IsNullOrEmpty(validPayload.Name))
+                // Update full_name_en if it's empty (matching old code logic)
+                if (string.IsNullOrEmpty(user.FullNameEn))
                 {
-                    user.DisplayName = validPayload.Name;
-                    user.FullNameEn = validPayload.Name;
-                    user.FullNameAr = validPayload.Name;
-                    user.ShippingName = validPayload.Name;
+                    user.DisplayName = validPayload.Name ?? "Google User";
+                    user.FullNameEn = validPayload.Name ?? "Google User";
+                    user.FullNameAr = validPayload.Name ?? "Google User";
+                    user.ShippingName = validPayload.Name ?? "Google User";
                     updated = true;
                 }
 
@@ -453,6 +473,14 @@ public class AuthService : IAuthService
                     user.LastName = validPayload.FamilyName;
                     user.LastNameEn = validPayload.FamilyName;
                     user.LastNameAr = validPayload.FamilyName;
+                    updated = true;
+                }
+
+                // Update country_id if it's null or 0
+                if (user.CountryId == null || user.CountryId == 0)
+                {
+                    user.CountryId = 222;
+                    user.ShippingCountryId = 222;
                     updated = true;
                 }
 
@@ -680,25 +708,84 @@ public class AuthService : IAuthService
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(googleUserId))
+            {
+                _logger.LogWarning("FindUserByGoogleIdAsync called with null or empty GoogleUserId");
+                return null;
+            }
+
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
+            _logger.LogInformation("Searching for user with GoogleUserId: {GoogleUserId}", googleUserId);
+
+            // First, try to find without is_deleted filter to see if records exist
+            var testCommand = new SqlCommand(@"
+                SELECT TOP 1 Id, Email, google_user_id, is_deleted
+                FROM AspNetUsers 
+                WHERE google_user_id = @GoogleUserId", connection);
+            testCommand.Parameters.AddWithValue("@GoogleUserId", googleUserId.Trim());
+
+            using (var testReader = await testCommand.ExecuteReaderAsync())
+            {
+                if (await testReader.ReadAsync())
+                {
+                    var testId = GetStringValue(testReader, "Id");
+                    var testEmail = GetStringValue(testReader, "Email");
+                    var testGoogleId = GetStringValue(testReader, "google_user_id");
+                    var testIsDeleted = GetBooleanValue(testReader, "is_deleted");
+                    _logger.LogInformation("TEST: Found record - Id: {Id}, Email: {Email}, GoogleId: {GoogleId}, IsDeleted: {IsDeleted}",
+                        testId, testEmail, testGoogleId, testIsDeleted);
+                }
+                else
+                {
+                    _logger.LogWarning("TEST: No records found with GoogleUserId: {GoogleUserId} (ignoring is_deleted)", googleUserId);
+                }
+            }
+
+            // Now try the actual query with is_deleted filter
             var command = new SqlCommand(@"
                 SELECT Id, UserName, Email, EmailConfirmed, PasswordHash, SecurityStamp, 
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
-                       Phone, Mobile, DateOfBirth
+                       Phone, Mobile, date_of_birth, role_name
                 FROM AspNetUsers 
-                WHERE google_user_id = @GoogleUserId AND is_deleted = 0", connection);
-            command.Parameters.AddWithValue("@GoogleUserId", googleUserId);
+                WHERE google_user_id = @GoogleUserId 
+                  AND (is_deleted = 0 OR is_deleted IS NULL)", connection);
+            command.Parameters.AddWithValue("@GoogleUserId", googleUserId.Trim());
 
             using var reader = await command.ExecuteReaderAsync();
             if (await reader.ReadAsync())
             {
-                return MapUserFromReader(reader);
+                var user = MapUserFromReader(reader);
+                _logger.LogInformation("Found user with GoogleUserId: {GoogleUserId}, UserId: {UserId}, Email: {Email}",
+                    googleUserId, user.Id, user.Email);
+                return user;
             }
+
+            _logger.LogWarning("No active user found with GoogleUserId: {GoogleUserId} (after is_deleted filter)", googleUserId);
+
+            // If no active user found, try to get ANY user (even deleted) to see what's happening
+            var anyUserCommand = new SqlCommand(@"
+                SELECT TOP 1 Id, Email, google_user_id, is_deleted
+                FROM AspNetUsers 
+                WHERE google_user_id = @GoogleUserId", connection);
+            anyUserCommand.Parameters.AddWithValue("@GoogleUserId", googleUserId.Trim());
+
+            using (var anyReader = await anyUserCommand.ExecuteReaderAsync())
+            {
+                if (await anyReader.ReadAsync())
+                {
+                    var anyId = GetStringValue(anyReader, "Id");
+                    var anyEmail = GetStringValue(anyReader, "Email");
+                    var anyIsDeleted = GetBooleanValue(anyReader, "is_deleted");
+                    _logger.LogWarning("Found deleted user - Id: {Id}, Email: {Email}, IsDeleted: {IsDeleted}. Consider updating existing user instead of creating new one.",
+                        anyId, anyEmail, anyIsDeleted);
+                }
+            }
+
             return null;
         }
         catch (Exception ex)
@@ -721,9 +808,9 @@ public class AuthService : IAuthService
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
-                       Phone, Mobile, DateOfBirth
+                       Phone, Mobile, date_of_birth, role_name
                 FROM AspNetUsers 
-                WHERE apple_id = @AppleId AND is_deleted = 0", connection);
+                WHERE apple_id = @AppleId AND (is_deleted = 0 OR is_deleted IS NULL)", connection);
             command.Parameters.AddWithValue("@AppleId", appleId);
 
             using var reader = await command.ExecuteReaderAsync();
@@ -744,25 +831,84 @@ public class AuthService : IAuthService
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                _logger.LogWarning("FindUserByEmailAsync called with null or empty email");
+                return null;
+            }
+
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
+            _logger.LogInformation("Searching for user with Email: {Email}", email);
+
+            // First, try to find without is_deleted filter to see if records exist
+            var testCommand = new SqlCommand(@"
+                SELECT TOP 1 Id, Email, google_user_id, is_deleted
+                FROM AspNetUsers 
+                WHERE Email = @Email", connection);
+            testCommand.Parameters.AddWithValue("@Email", email.Trim());
+
+            using (var testReader = await testCommand.ExecuteReaderAsync())
+            {
+                if (await testReader.ReadAsync())
+                {
+                    var testId = GetStringValue(testReader, "Id");
+                    var testEmail = GetStringValue(testReader, "Email");
+                    var testGoogleId = GetStringValue(testReader, "google_user_id");
+                    var testIsDeleted = GetBooleanValue(testReader, "is_deleted");
+                    _logger.LogInformation("TEST: Found record - Id: {Id}, Email: {Email}, GoogleId: {GoogleId}, IsDeleted: {IsDeleted}",
+                        testId, testEmail, testGoogleId, testIsDeleted);
+                }
+                else
+                {
+                    _logger.LogWarning("TEST: No records found with Email: {Email} (ignoring is_deleted)", email);
+                }
+            }
+
+            // Now try the actual query with is_deleted filter
             var command = new SqlCommand(@"
                 SELECT Id, UserName, Email, EmailConfirmed, PasswordHash, SecurityStamp, 
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
-                       Phone, Mobile, DateOfBirth
+                       Phone, Mobile, date_of_birth, role_name
                 FROM AspNetUsers 
-                WHERE Email = @Email AND is_deleted = 0", connection);
-            command.Parameters.AddWithValue("@Email", email);
+                WHERE Email = @Email 
+                  AND (is_deleted = 0 OR is_deleted IS NULL)", connection);
+            command.Parameters.AddWithValue("@Email", email.Trim());
 
             using var reader = await command.ExecuteReaderAsync();
             if (await reader.ReadAsync())
             {
-                return MapUserFromReader(reader);
+                var user = MapUserFromReader(reader);
+                _logger.LogInformation("Found user with Email: {Email}, UserId: {UserId}, GoogleUserId: {GoogleUserId}, IsDeleted: {IsDeleted}",
+                    user.Email, user.Id, user.GoogleUserId, user.IsDeleted);
+                return user;
             }
+
+            _logger.LogWarning("No active user found with Email: {Email} (after is_deleted filter)", email);
+
+            // If no active user found, try to get ANY user (even deleted) to see what's happening
+            var anyUserCommand = new SqlCommand(@"
+                SELECT TOP 1 Id, Email, google_user_id, is_deleted
+                FROM AspNetUsers 
+                WHERE Email = @Email", connection);
+            anyUserCommand.Parameters.AddWithValue("@Email", email.Trim());
+
+            using (var anyReader = await anyUserCommand.ExecuteReaderAsync())
+            {
+                if (await anyReader.ReadAsync())
+                {
+                    var anyId = GetStringValue(anyReader, "Id");
+                    var anyEmail = GetStringValue(anyReader, "Email");
+                    var anyIsDeleted = GetBooleanValue(anyReader, "is_deleted");
+                    _logger.LogWarning("Found deleted user - Id: {Id}, Email: {Email}, IsDeleted: {IsDeleted}. Consider updating existing user instead of creating new one.",
+                        anyId, anyEmail, anyIsDeleted);
+                }
+            }
+
             return null;
         }
         catch (Exception ex)
@@ -800,7 +946,11 @@ public class AuthService : IAuthService
             AppleId = GetStringValue(reader, "apple_id"),
             IsGoogleUser = GetBooleanValue(reader, "is_google_user"),
             IsAppleUser = GetBooleanValue(reader, "is_apple_user"),
-            IsDeleted = GetBooleanValue(reader, "is_deleted")
+            IsDeleted = GetBooleanValue(reader, "is_deleted"),
+            Phone = GetStringValue(reader, "Phone"),
+            Mobile = GetStringValue(reader, "Mobile"),
+            DateOfBirth = GetNullableDateTimeValue(reader, "date_of_birth"),
+            RoleName = GetStringValue(reader, "role_name")
         };
     }
 
@@ -942,7 +1092,7 @@ public class AuthService : IAuthService
         try
         {
             _logger.LogInformation("Attempting to store refresh token for user: {UserId}", userId);
-            
+
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
@@ -951,7 +1101,7 @@ public class AuthService : IAuthService
                 SELECT COLUMN_NAME 
                 FROM INFORMATION_SCHEMA.COLUMNS 
                 WHERE TABLE_NAME = 'AspNetUsers' AND COLUMN_NAME IN ('refresh_token', 'refresh_token_expiry_time')", connection);
-            
+
             using var reader = await checkColumnCommand.ExecuteReaderAsync();
             var columns = new List<string>();
             while (await reader.ReadAsync())
@@ -959,9 +1109,9 @@ public class AuthService : IAuthService
                 columns.Add(reader.GetString(0));
             }
             reader.Close();
-            
+
             _logger.LogInformation("Available columns in AspNetUsers: {Columns}", string.Join(", ", columns));
-            
+
             if (!columns.Contains("refresh_token"))
             {
                 _logger.LogWarning("refresh_token column not found in AspNetUsers table. Available columns: {Columns}", string.Join(", ", columns));
@@ -978,7 +1128,7 @@ public class AuthService : IAuthService
             command.Parameters.AddWithValue("@UserId", userId);
             command.Parameters.AddWithValue("@RefreshToken", refreshToken);
             command.Parameters.AddWithValue("@ExpiryTime", DateTime.UtcNow.AddDays(7)); // 7 days expiry
-            
+
             var rowsAffected = await command.ExecuteNonQueryAsync();
             _logger.LogInformation("Refresh token storage completed. Rows affected: {RowsAffected}", rowsAffected);
         }
@@ -1002,7 +1152,7 @@ public class AuthService : IAuthService
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
-                       Phone, Mobile, DateOfBirth
+                       Phone, Mobile, date_of_birth
                 FROM AspNetUsers 
                 WHERE refresh_token = @RefreshToken 
                 AND refresh_token_expiry_time > @CurrentTime
@@ -1298,21 +1448,21 @@ public class AuthService : IAuthService
                     UserName = @DeletedUserName,
                     Email = @DeletedEmail
                 WHERE Id = @UserId", connection);
-            
+
             command.Parameters.AddWithValue("@UserId", userId);
             command.Parameters.AddWithValue("@UpdateDate", DateTime.UtcNow);
             command.Parameters.AddWithValue("@DeletedUserName", $"deleted_{userId}_{DateTime.UtcNow:yyyyMMddHHmmss}");
             command.Parameters.AddWithValue("@DeletedEmail", $"deleted_{userId}_{DateTime.UtcNow:yyyyMMddHHmmss}@deleted.local");
 
             var rowsAffected = await command.ExecuteNonQueryAsync();
-            
+
             if (rowsAffected > 0)
             {
                 _logger.LogInformation("Successfully deleted account for user: {UserId}", userId);
-                
+
                 // Also remove refresh token
                 await RemoveRefreshTokenAsync(userId);
-                
+
                 return true;
             }
 
@@ -1370,14 +1520,14 @@ public class AuthService : IAuthService
                     SecurityStamp = @SecurityStamp,
                     UpdateDate = @UpdateDate
                 WHERE Id = @UserId", connection);
-            
+
             command.Parameters.AddWithValue("@UserId", userId);
             command.Parameters.AddWithValue("@NewPasswordHash", newPasswordHash);
             command.Parameters.AddWithValue("@SecurityStamp", Guid.NewGuid().ToString());
             command.Parameters.AddWithValue("@UpdateDate", DateTime.UtcNow);
 
             var rowsAffected = await command.ExecuteNonQueryAsync();
-            
+
             if (rowsAffected > 0)
             {
                 _logger.LogInformation("Successfully changed password for user: {UserId}", userId);
@@ -1406,9 +1556,9 @@ public class AuthService : IAuthService
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted,
-                       Phone, Mobile, DateOfBirth
+                       Phone, Mobile, date_of_birth, role_name
                 FROM AspNetUsers 
-                WHERE Id = @UserId AND is_deleted = 0", connection);
+                WHERE Id = @UserId AND (is_deleted = 0 OR is_deleted IS NULL)", connection);
             command.Parameters.AddWithValue("@UserId", userId);
 
             using var reader = await command.ExecuteReaderAsync();

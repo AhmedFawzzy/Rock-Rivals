@@ -57,4 +57,5 @@ public class ApplicationUser : IdentityUser
     public DateTime? DateOfBirth { get; set; }
     public string? AppleId { get; set; }
     public bool? IsAppleUser { get; set; }
+    public string? RoleName { get; set; }
 }

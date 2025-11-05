@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace Rock_Rivals_BackEnd.Stores;
 
-public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<ApplicationUser>, IUserEmailStore<ApplicationUser>, IUserRoleStore<ApplicationUser>, IQueryableUserStore<ApplicationUser>
+public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<ApplicationUser>, IUserEmailStore<ApplicationUser>, IUserRoleStore<ApplicationUser>, IUserLoginStore<ApplicationUser>, IQueryableUserStore<ApplicationUser>
 {
     private readonly string _connectionString;
     private readonly ILogger<CustomUserStore> _logger;
@@ -46,11 +46,15 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                 INSERT INTO AspNetUsers (Id, UserName, Email, EmailConfirmed, PasswordHash, SecurityStamp, 
                                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
-                                       full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar)
+                                       full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar, 
+                                       role_name, google_user_id, is_google_user, apple_id, is_apple_user, 
+                                       country_id, shipping_country_id, is_approved, is_data_completed, is_deleted)
                 VALUES (@Id, @UserName, @Email, @EmailConfirmed, @PasswordHash, @SecurityStamp, 
                         @PhoneNumber, @PhoneNumberConfirmed, @TwoFactorEnabled, @LockoutEnabled, 
                         @AccessFailedCount, @IsActive, @EntryDate, @LastLoginAt, @FullNameEn, 
-                        @FullNameAr, @FirstNameEn, @FirstNameAr, @LastNameEn, @LastNameAr)",
+                        @FullNameAr, @FirstNameEn, @FirstNameAr, @LastNameEn, @LastNameAr, @RoleName,
+                        @GoogleUserId, @IsGoogleUser, @AppleId, @IsAppleUser, @CountryId, @ShippingCountryId,
+                        @IsApproved, @IsDataCompleted, @IsDeleted)",
                 connection);
 
             command.Parameters.AddWithValue("@Id", user.Id);
@@ -73,6 +77,16 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
             command.Parameters.AddWithValue("@FirstNameAr", user.FirstNameAr ?? (object)DBNull.Value);
             command.Parameters.AddWithValue("@LastNameEn", user.LastNameEn ?? (object)DBNull.Value);
             command.Parameters.AddWithValue("@LastNameAr", user.LastNameAr ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@RoleName", user.RoleName ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@GoogleUserId", user.GoogleUserId ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@IsGoogleUser", user.IsGoogleUser.HasValue ? (user.IsGoogleUser.Value ? 1 : 0) : (object)DBNull.Value);
+            command.Parameters.AddWithValue("@AppleId", user.AppleId ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@IsAppleUser", user.IsAppleUser.HasValue ? (user.IsAppleUser.Value ? 1 : 0) : (object)DBNull.Value);
+            command.Parameters.AddWithValue("@CountryId", user.CountryId ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@ShippingCountryId", user.ShippingCountryId ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@IsApproved", user.IsApproved ? 1 : 0);
+            command.Parameters.AddWithValue("@IsDataCompleted", user.IsDataCompleted ? 1 : 0);
+            command.Parameters.AddWithValue("@IsDeleted", user.IsDeleted ? 1 : 0);
 
             await command.ExecuteNonQueryAsync(cancellationToken);
             return IdentityResult.Success;
@@ -116,7 +130,7 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       Phone, Mobile, DateOfBirth
+                       Phone, Mobile, date_of_birth, role_name
                 FROM AspNetUsers 
                 WHERE Id = @Id", connection);
             command.Parameters.AddWithValue("@Id", userId);
@@ -147,7 +161,7 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       Phone, Mobile, DateOfBirth
+                       Phone, Mobile, date_of_birth, role_name
                 FROM AspNetUsers 
                 WHERE UserName = @UserName", connection);
             command.Parameters.AddWithValue("@UserName", normalizedUserName);
@@ -270,7 +284,7 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       Phone, Mobile, DateOfBirth
+                       Phone, Mobile, date_of_birth, role_name
                 FROM AspNetUsers 
                 WHERE Email = @Email", connection);
             command.Parameters.AddWithValue("@Email", normalizedEmail);
@@ -446,7 +460,7 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
                        u.PhoneNumber, u.PhoneNumberConfirmed, u.TwoFactorEnabled, u.LockoutEnabled, 
                        u.AccessFailedCount, u.IsActive, u.entry_date, u.last_login_at, u.full_name_en, 
                        u.full_name_ar, u.first_name_en, u.first_name_ar, u.last_name_en, u.last_name_ar,
-                       u.Phone, u.Mobile, u.DateOfBirth
+                       u.Phone, u.Mobile, u.date_of_birth, u.role_name
                 FROM AspNetUsers u
                 INNER JOIN AspNetUserRoles ur ON u.Id = ur.UserId
                 INNER JOIN AspNetRoles r ON ur.RoleId = r.Id
@@ -465,6 +479,126 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
         {
             _logger.LogError(ex, "Error getting users in role: {RoleName}", roleName);
             return new List<ApplicationUser>();
+        }
+    }
+
+    #endregion
+
+    #region IUserLoginStore Implementation
+
+    public async Task AddLoginAsync(ApplicationUser user, UserLoginInfo login, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            var command = new SqlCommand(@"
+                INSERT INTO AspNetUserLogins (LoginProvider, ProviderKey, UserId)
+                VALUES (@LoginProvider, @ProviderKey, @UserId)", connection);
+
+            command.Parameters.AddWithValue("@LoginProvider", login.LoginProvider);
+            command.Parameters.AddWithValue("@ProviderKey", login.ProviderKey);
+            command.Parameters.AddWithValue("@UserId", user.Id);
+
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error adding login for user: {UserId}, Provider: {LoginProvider}", user.Id, login.LoginProvider);
+            throw;
+        }
+    }
+
+    public async Task RemoveLoginAsync(ApplicationUser user, string loginProvider, string providerKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            var command = new SqlCommand(@"
+                DELETE FROM AspNetUserLogins 
+                WHERE UserId = @UserId AND LoginProvider = @LoginProvider AND ProviderKey = @ProviderKey", connection);
+
+            command.Parameters.AddWithValue("@UserId", user.Id);
+            command.Parameters.AddWithValue("@LoginProvider", loginProvider);
+            command.Parameters.AddWithValue("@ProviderKey", providerKey);
+
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error removing login for user: {UserId}, Provider: {LoginProvider}", user.Id, loginProvider);
+            throw;
+        }
+    }
+
+    public async Task<IList<UserLoginInfo>> GetLoginsAsync(ApplicationUser user, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            var command = new SqlCommand(@"
+                SELECT LoginProvider, ProviderKey
+                FROM AspNetUserLogins
+                WHERE UserId = @UserId", connection);
+
+            command.Parameters.AddWithValue("@UserId", user.Id);
+
+            var logins = new List<UserLoginInfo>();
+            using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var loginProvider = GetStringValue(reader, "LoginProvider") ?? string.Empty;
+                var providerKey = GetStringValue(reader, "ProviderKey") ?? string.Empty;
+
+                // ProviderDisplayName is not stored in the database, so we use the loginProvider as the display name
+                logins.Add(new UserLoginInfo(loginProvider, providerKey, loginProvider));
+            }
+
+            return logins;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting logins for user: {UserId}", user.Id);
+            return new List<UserLoginInfo>();
+        }
+    }
+
+    public async Task<ApplicationUser?> FindByLoginAsync(string loginProvider, string providerKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            var command = new SqlCommand(@"
+                SELECT u.Id, u.UserName, u.Email, u.EmailConfirmed, u.PasswordHash, u.SecurityStamp, 
+                       u.PhoneNumber, u.PhoneNumberConfirmed, u.TwoFactorEnabled, u.LockoutEnabled, 
+                       u.AccessFailedCount, u.IsActive, u.entry_date, u.last_login_at, u.full_name_en, 
+                       u.full_name_ar, u.first_name_en, u.first_name_ar, u.last_name_en, u.last_name_ar,
+                       u.Phone, u.Mobile, u.date_of_birth, u.role_name
+                FROM AspNetUsers u
+                INNER JOIN AspNetUserLogins ul ON u.Id = ul.UserId
+                WHERE ul.LoginProvider = @LoginProvider AND ul.ProviderKey = @ProviderKey", connection);
+
+            command.Parameters.AddWithValue("@LoginProvider", loginProvider);
+            command.Parameters.AddWithValue("@ProviderKey", providerKey);
+
+            using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                return MapUserFromReader(reader);
+            }
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error finding user by login: {LoginProvider}, {ProviderKey}", loginProvider, providerKey);
+            return null;
         }
     }
 
@@ -498,7 +632,8 @@ public class CustomUserStore : IUserStore<ApplicationUser>, IUserPasswordStore<A
             LastNameAr = GetStringValue(reader, "last_name_ar"),
             Phone = GetStringValue(reader, "Phone"),
             Mobile = GetStringValue(reader, "Mobile"),
-            DateOfBirth = GetNullableDateTimeValue(reader, "DateOfBirth")
+            DateOfBirth = GetNullableDateTimeValue(reader, "date_of_birth"),
+            RoleName = GetStringValue(reader, "role_name")
         };
     }
 
@@ -739,12 +874,12 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
         try
         {
             _logger.LogDebug("ExecuteAsync called with expression type: {ExpressionType}", expression.GetType().Name);
-            
+
             // Handle async LINQ operations
             if (expression is MethodCallExpression methodCall)
             {
                 _logger.LogDebug("Method call: {MethodName}", methodCall.Method.Name);
-                
+
                 if (methodCall.Method.Name == "FirstOrDefaultAsync")
                 {
                     return ExecuteFirstOrDefaultAsync<TResult>(methodCall, cancellationToken).Result;
@@ -824,7 +959,7 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       Phone, Mobile, DateOfBirth,
+                       Phone, Mobile, date_of_birth, role_name,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
                 FROM AspNetUsers", connection);
 
@@ -883,7 +1018,7 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
         try
         {
             _logger.LogDebug("ExecuteFirstOrDefaultAsync called with {ArgumentCount} arguments", methodCall.Arguments.Count);
-            
+
             // Check if this is a FirstOrDefaultAsync with a Where clause
             var whereExpression = methodCall.Arguments[0] as MethodCallExpression;
             if (whereExpression?.Method.Name == "Where")
@@ -893,7 +1028,7 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
                 var user = await FindUserByPredicateAsync(predicate, cancellationToken);
                 return (TResult)(object?)user!;
             }
-            
+
             // Check if the first argument is a lambda expression (direct predicate)
             if (methodCall.Arguments.Count > 0 && methodCall.Arguments[0] is LambdaExpression lambda)
             {
@@ -905,7 +1040,7 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
                     return (TResult)(object?)user!;
                 }
             }
-            
+
             // If no Where clause or predicate, just return the first user
             _logger.LogDebug("No predicate found, returning first user");
             var allUsers = await LoadAllUsersAsync(cancellationToken);
@@ -977,7 +1112,7 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
                        PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, 
                        AccessFailedCount, IsActive, entry_date, last_login_at, full_name_en, 
                        full_name_ar, first_name_en, first_name_ar, last_name_en, last_name_ar,
-                       Phone, Mobile, DateOfBirth,
+                       Phone, Mobile, date_of_birth, role_name,
                        google_user_id, apple_id, is_google_user, is_apple_user, is_deleted
                 FROM AspNetUsers", connection);
 
@@ -1027,7 +1162,8 @@ public class CustomUserQueryProvider : IQueryProvider, IAsyncQueryProvider
             IsDeleted = GetBooleanValue(reader, "is_deleted"),
             Phone = GetStringValue(reader, "Phone"),
             Mobile = GetStringValue(reader, "Mobile"),
-            DateOfBirth = GetNullableDateTimeValue(reader, "DateOfBirth")
+            DateOfBirth = GetNullableDateTimeValue(reader, "date_of_birth"),
+            RoleName = GetStringValue(reader, "role_name")
         };
     }
 
