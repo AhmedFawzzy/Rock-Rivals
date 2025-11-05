@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Rock Rivals Client")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+83cb240022af385450a83a3d7803d420940cbf87")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+88ea7cf1998df57d343021a3df0a3dc50a989302")]
 [assembly: System.Reflection.AssemblyProductAttribute("Rock Rivals Client")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Rock Rivals Client")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

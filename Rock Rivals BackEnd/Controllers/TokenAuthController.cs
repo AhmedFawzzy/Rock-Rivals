@@ -18,17 +18,44 @@ public class TokenAuthController : ControllerBase
         _logger = logger;
     }
 
+    [HttpGet("health")]
+    public IActionResult HealthCheck()
+    {
+        try
+        {
+            return Ok(new
+            {
+                status = "healthy",
+                timestamp = DateTime.UtcNow,
+                environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Unknown",
+                googleAuthAvailable = true,
+                version = "1.0.0"
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Health check failed");
+            return StatusCode(500, new { status = "unhealthy", error = ex.Message });
+        }
+    }
+
     [HttpPost("google-token-login")]
     public async Task<IActionResult> GoogleTokenLogin([FromBody] GoogleTokenRequest request)
     {
         try
         {
+            _logger.LogInformation("Google token login attempt started");
+            
             if (string.IsNullOrWhiteSpace(request.IdToken))
             {
+                _logger.LogWarning("Google token login failed: ID token is null or empty");
                 return BadRequest(new { message = "Google ID token is required." });
             }
 
+            _logger.LogInformation("Calling AuthService.GoogleTokenLoginAsync");
             var response = await _authService.GoogleTokenLoginAsync(request.IdToken);
+            
+            _logger.LogInformation("Google token login successful for user: {Email}", response.User.Email);
             
             return Ok(new
             {
@@ -52,22 +79,44 @@ public class TokenAuthController : ControllerBase
         catch (ArgumentException ex)
         {
             _logger.LogWarning("Invalid Google token request: {Error}", ex.Message);
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, errorType = "ArgumentException" });
         }
         catch (UnauthorizedAccessException ex)
         {
             _logger.LogWarning("Google authentication failed: {Error}", ex.Message);
-            return Unauthorized(new { message = ex.Message });
+            return Unauthorized(new { message = ex.Message, errorType = "UnauthorizedAccessException" });
         }
         catch (InvalidOperationException ex)
         {
             _logger.LogError("Google authentication error: {Error}", ex.Message);
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, errorType = "InvalidOperationException" });
+        }
+        catch (System.Net.Http.HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Network error during Google token validation: {Message}", ex.Message);
+            return StatusCode(503, new { message = "Unable to validate Google token due to network issues.", errorType = "NetworkError" });
+        }
+        catch (Google.Apis.Auth.InvalidJwtException ex)
+        {
+            _logger.LogWarning("Invalid Google JWT token: {Error}", ex.Message);
+            return BadRequest(new { message = "Invalid Google ID token.", errorType = "InvalidJwtException" });
+        }
+        catch (System.Data.SqlClient.SqlException ex)
+        {
+            _logger.LogError(ex, "Database error during Google authentication: {Message}", ex.Message);
+            return StatusCode(500, new { message = "Database error occurred during authentication.", errorType = "DatabaseError" });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in Google token login");
-            return StatusCode(500, new { message = "An error occurred during authentication." });
+            _logger.LogError(ex, "Unexpected error in Google token login - Type: {ExceptionType}, Message: {Message}, StackTrace: {StackTrace}", 
+                ex.GetType().Name, ex.Message, ex.StackTrace);
+            
+            // Return more detailed error information for debugging (remove in production if needed)
+            return StatusCode(500, new { 
+                message = "An error occurred during authentication.", 
+                errorType = ex.GetType().Name,
+                details = ex.Message // Remove this line in production for security
+            });
         }
     }
 
