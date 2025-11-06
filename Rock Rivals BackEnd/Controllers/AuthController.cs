@@ -58,7 +58,7 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("refresh")]
+    [HttpPost("/api/login/refreshtoken")]
     public async Task<ActionResult<AuthResponse>> RefreshToken([FromBody] RefreshTokenRequest request)
     {
         try
