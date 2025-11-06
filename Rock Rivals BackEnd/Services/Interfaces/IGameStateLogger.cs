@@ -72,6 +72,11 @@ public interface IGameStateLogger
     Task LogGameCompletedAsync(GameRoom gameRoom, string reason, Player? winner = null);
 
     /// <summary>
+    /// Log game cancellation
+    /// </summary>
+    Task LogGameCancelledAsync(GameRoom gameRoom, Player cancelledBy);
+
+    /// <summary>
     /// Log turn timeout
     /// </summary>
     Task LogTurnTimeoutAsync(string gameCode, Player player, string phase);

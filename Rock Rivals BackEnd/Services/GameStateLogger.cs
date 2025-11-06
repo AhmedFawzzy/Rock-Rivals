@@ -390,6 +390,30 @@ public class GameStateLogger : IGameStateLogger
         }
     }
 
+    public async Task LogGameCancelledAsync(GameRoom gameRoom, Player cancelledBy)
+    {
+        try
+        {
+            var logEvent = CreateBaseLogEvent(gameRoom, "GameCancelled");
+            logEvent.EventData = new
+            {
+                CancelledBy = new { Id = cancelledBy.Id, Name = cancelledBy.Name, IsCreator = cancelledBy.IsCreator },
+                CancelledAt = DateTime.UtcNow,
+                GameDuration = DateTime.UtcNow - gameRoom.CreatedAt,
+                PlayersInGame = gameRoom.Players.Count,
+                GameStatus = gameRoom.Status.ToString(),
+                SelectedCategories = gameRoom.SelectedCategories.Count,
+                Reason = "Game cancelled by creator"
+            };
+
+            await WriteLogEventAsync(logEvent);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error logging game cancellation for game {GameCode}", gameRoom.Code);
+        }
+    }
+
     public async Task LogTurnTimeoutAsync(string gameCode, Player player, string phase)
     {
         try

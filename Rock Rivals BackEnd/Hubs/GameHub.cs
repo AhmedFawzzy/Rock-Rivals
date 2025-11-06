@@ -750,6 +750,74 @@ public class GameHub : Hub
         });
     }
 
+    public async Task CancelGame(string gameCode)
+    {
+        try
+        {
+            var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
+            if (player == null)
+            {
+                await Clients.Caller.SendAsync("Error", "Player not found");
+                return;
+            }
+
+            var gameRoom = _storage.GetGameRoom(gameCode);
+            if (gameRoom == null)
+            {
+                await Clients.Caller.SendAsync("Error", "Game not found");
+                return;
+            }
+
+            // Only the creator can cancel the game
+            if (!player.IsCreator)
+            {
+                await Clients.Caller.SendAsync("Error", "Only the game creator can cancel the game");
+                return;
+            }
+
+            // Can only cancel games that haven't started yet
+            if (gameRoom.Status != GameStatus.Waiting)
+            {
+                await Clients.Caller.SendAsync("Error", "Cannot cancel a game that has already started or ended");
+                return;
+            }
+
+            _logger.LogInformation($"Game {gameCode} is being cancelled by creator {player.Name}");
+
+            // Log game cancellation
+            await _gameStateLogger.LogGameCancelledAsync(gameRoom, player);
+
+            // Notify all players in the game that it's been cancelled
+            await Clients.Group(gameCode).SendAsync("GameCancelled", new
+            {
+                GameCode = gameCode,
+                GameName = gameRoom.Name,
+                CancelledBy = player.Name,
+                Reason = "Game cancelled by creator",
+                Timestamp = DateTime.UtcNow
+            });
+
+            // Remove all players from the SignalR group
+            foreach (var gamePlayer in gameRoom.Players)
+            {
+                if (!string.IsNullOrEmpty(gamePlayer.ConnectionId))
+                {
+                    await Groups.RemoveFromGroupAsync(gamePlayer.ConnectionId, gameCode);
+                }
+            }
+
+            // Remove the game from storage
+            _storage.RemoveGameRoom(gameCode);
+
+            _logger.LogInformation($"Game {gameCode} successfully cancelled and removed");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error cancelling game {gameCode}");
+            await Clients.Caller.SendAsync("Error", "Failed to cancel game: " + ex.Message);
+        }
+    }
+
     public async Task LeaveGame(string gameCode)
     {
         try
