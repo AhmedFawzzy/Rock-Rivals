@@ -494,7 +494,7 @@
         AddGameNotification("🎮 Game started! Good luck to all players!", GameMessageType.Success);
     }
 
-    private void OnTurnStarted(string playerId, int timeLimit, bool playerContinues, string continuingPlayerName)
+    private void OnTurnStarted(string playerId, int duration, bool playerContinues, string continuingPlayerName)
     {
         if (currentGameRoom != null)
         {
@@ -548,7 +548,7 @@
         AddGameNotification("📊 Question ended - showing results", GameMessageType.Info);
     }
 
-    private void OnNextPlayerTurn(string playerId, string playerName, int timeLimit)
+    private void OnNextPlayerTurn(string playerId, string playerName, int duration)
     {
         AddGameNotification($"📖 {playerName} is reading the question (5 seconds)", GameMessageType.GameEvent);
     }

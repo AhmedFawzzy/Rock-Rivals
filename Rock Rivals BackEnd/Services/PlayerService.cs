@@ -21,7 +21,15 @@ public class PlayerService : IPlayerService
     public async Task<Player> CreatePlayerAsync(string name, string gameCode, bool isCreator, string? userId = null)
     {
         var gameRoom = _storage.GetGameRoom(gameCode);
-        var joinOrder = gameRoom?.Players.Count ?? 0;
+        
+        // Calculate join order based on existing players in the game room
+        // Get the maximum join order and add 1, or start at 0 if no players
+        int joinOrder = 0;
+        if (gameRoom != null && gameRoom.Players != null && gameRoom.Players.Count > 0)
+        {
+            // Get the maximum join order from existing players and add 1
+            joinOrder = gameRoom.Players.Max(p => p.JoinOrder) + 1;
+        }
 
         // Use the authenticated user's ID if provided, otherwise generate a temporary ID
         var playerId = userId ?? Guid.NewGuid().ToString();

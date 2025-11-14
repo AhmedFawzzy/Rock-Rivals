@@ -11,6 +11,7 @@ public interface IGameStateService
     Task<bool> StartAnsweringPhase(string gameCode, int questionId);
     Task<bool> ProcessAnswer(string gameCode, string playerId, int answerIndex);
     Task<bool> ProcessTimeoutAsIncorrectAnswer(string gameCode, string playerId);
+    Task<bool> HandleQuestionSelectionTimeout(string gameCode, string playerId);
     Task<bool> EndQuestion(string gameCode, bool playerContinues = false, string continuingPlayerId = "");
     Task HandlePlayerDisconnection(string gameCode, string playerId);
     Task<bool> CheckAndHandleGameEnd(string gameCode);

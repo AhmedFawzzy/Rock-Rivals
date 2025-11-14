@@ -12,29 +12,34 @@ public class GameHub : Hub
     private readonly IQuestionService _questionService;
     private readonly IValidationService _validationService;
     private readonly IGameStateService _gameStateService;
-    private readonly ITimerService _timerService;
     private readonly InMemoryStorage _storage;
     private readonly ILogger<GameHub> _logger;
-    private readonly IConfiguration _configuration;
+    private readonly ITimerMappingService _timerMapping;
     private readonly IGameStateLogger _gameStateLogger;
+    private readonly IGameStateMappingService _gameStateMapping;
 
     public GameHub(IGameService gameService, IPlayerService playerService, 
                    IQuestionService questionService, IValidationService validationService,
-                   IGameStateService gameStateService, ITimerService timerService,
-                   InMemoryStorage storage, ILogger<GameHub> logger, IConfiguration configuration,
-                   IGameStateLogger gameStateLogger)
+                   IGameStateService gameStateService,
+                   InMemoryStorage storage, ILogger<GameHub> logger, ITimerMappingService timerMapping,
+                   IGameStateLogger gameStateLogger, IGameStateMappingService gameStateMapping)
     {
         _gameService = gameService;
         _playerService = playerService;
         _questionService = questionService;
         _validationService = validationService;
         _gameStateService = gameStateService;
-        _timerService = timerService;
         _storage = storage;
         _logger = logger;
-        _configuration = configuration;
+        _timerMapping = timerMapping;
         _gameStateLogger = gameStateLogger;
+        _gameStateMapping = gameStateMapping;
     }
+
+    // Timer durations from database
+    private int QuestionSelectionDuration => _timerMapping.GetQuestionSelectionDuration();
+    private int AnswerPhaseDuration => _timerMapping.GetAnswerPhaseDuration();
+    private int ReadingTimeDuration => _timerMapping.GetReadingTimeDuration();
 
     private string GetImageUrl(string? imageFileName)
     {
@@ -86,7 +91,7 @@ public class GameHub : Hub
             CurrentTurn = gameRoom.CurrentTurn,
             CreatedAt = gameRoom.CreatedAt,
             CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-            CurrentPhase = gameRoom.GameState.CurrentPhase,
+            CurrentPhase = gameRoom.GameState.CurrentPhase ?? Enums.TurnPhase.SelectingQuestion, // Default to SelectingQuestion if null
             MaxPlayers = gameRoom.MaxPlayers,
             IsPublic = gameRoom.IsPublic
         };
@@ -307,6 +312,24 @@ public class GameHub : Hub
                 CurrentPlayer = currentPlayer,
                 CategoriesWithQuestions = categoriesWithQuestions
             });
+            
+            // Check if all players have joined - if so, start the auto-start timer
+            if (gameRoom.Status == GameStatus.Waiting && gameRoom.Players.Count == gameRoom.MaxPlayers)
+            {
+                _logger.LogInformation($"All players ({gameRoom.Players.Count}/{gameRoom.MaxPlayers}) have joined game {gameCode}. Starting auto-start timer.");
+                
+                // Get the auto-start timer duration from the database
+                var autoStartDuration = _timerMapping.GetAutoStartTimerDuration();
+                
+                // Send the auto-start timer duration to all clients in the room
+                await Clients.Group(gameCode).SendAsync("AutoStartTimerStarted", new
+                {
+                    Duration = autoStartDuration,
+                    GameCode = gameCode
+                });
+                
+                _logger.LogInformation($"Sent AutoStartTimerStarted event to all players in game {gameCode} with duration {autoStartDuration} seconds");
+            }
                         
             // Send current game state to the new player
             var gameJoinedData = new
@@ -399,11 +422,12 @@ public class GameHub : Hub
             {
                 _logger.LogInformation($"Sending current turn state to rejoining player {newPlayer.Name}");
                 
-                // Send current turn information
+                // Send current turn information with duration (client handles countdown)
                 await Clients.Caller.SendAsync("TurnStarted", new
                 {
                     CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-                    TimeLimit = 60,
+                    TimeLimit = QuestionSelectionDuration,
+                    Duration = QuestionSelectionDuration, // Duration in seconds for client timer
                     Phase = gameRoom.GameState.CurrentPhase.ToString(),
                     PlayerContinues = false
                 });
@@ -474,12 +498,55 @@ public class GameHub : Hub
     {
         try
         {
+            // Try to get player by connection ID first
             var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
+            
+            // If not found by connection ID, try to find by game room and authenticated user
             if (player == null)
             {
-                await Clients.Caller.SendAsync("Error", "Player not found");
+                var gameRoomCheck = await _gameService.GetGameStatusAsync(gameCode);
+                if (gameRoomCheck != null)
+                {
+                    // Try to get authenticated user ID
+                    var userId = Context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                    
+                    if (!string.IsNullOrEmpty(userId))
+                    {
+                        // Find player by user ID in the game room
+                        player = gameRoomCheck.Players.FirstOrDefault(p => p.UserId == userId);
+                    }
+                    
+                    // If still not found, try to get the creator (who is most likely to start the game)
+                    if (player == null)
+                    {
+                        player = gameRoomCheck.Players.FirstOrDefault(p => p.IsCreator);
+                    }
+                    
+                    // If still not found, try to match by connection ID in the game room players
+                    if (player == null)
+                    {
+                        foreach (var gamePlayer in gameRoomCheck.Players)
+                        {
+                            var storedPlayer = _storage.GetPlayer(gamePlayer.Id);
+                            if (storedPlayer != null && storedPlayer.ConnectionId == Context.ConnectionId)
+                            {
+                                player = storedPlayer;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            if (player == null)
+            {
+                _logger.LogWarning($"StartGame: Could not find player for connection {Context.ConnectionId} in game {gameCode}");
+                await Clients.Caller.SendAsync("Error", "Player not found. Please rejoin the game.");
                 return;
             }
+            
+            // Ensure connection ID is set
+            await _playerService.SetPlayerConnectionAsync(player.Id, Context.ConnectionId);
             
             // Validate the request
             var validation = _validationService.ValidateGameStart(gameCode, player.Id);
@@ -489,9 +556,27 @@ public class GameHub : Hub
                 return;
             }
 
+            // Check if game has already been started (race condition protection)
+            var gameRoomStatusCheck = await _gameService.GetGameStatusAsync(gameCode);
+            if (gameRoomStatusCheck != null && gameRoomStatusCheck.Status != GameStatus.Waiting)
+            {
+                _logger.LogInformation($"StartGame: Game {gameCode} has already been started by another player");
+                // Game already started - this is fine, just return without error
+                return;
+            }
+
             var success = await _gameService.StartGameAsync(gameCode);
             if (!success)
             {
+                // Double-check if game was started by another client
+                var gameRoomAfterCheck = await _gameService.GetGameStatusAsync(gameCode);
+                if (gameRoomAfterCheck != null && gameRoomAfterCheck.Status != GameStatus.Waiting)
+                {
+                    _logger.LogInformation($"StartGame: Game {gameCode} was started by another player during the start attempt");
+                    // Game was started by another client - this is fine
+                    return;
+                }
+                
                 await Clients.Caller.SendAsync("Error", "Cannot start game. Check requirements.");
                 return;
             }
@@ -571,6 +656,29 @@ public class GameHub : Hub
                 return;
             }
 
+            var gameRoom = await _gameService.GetGameStatusAsync(gameCode);
+            if (gameRoom == null)
+            {
+                await Clients.Caller.SendAsync("Error", "Game not found");
+                return;
+            }
+
+            // Check if answer is submitted within allowed time (start time + duration + 2 seconds grace period)
+            if (gameRoom.GameState.CurrentQuestionId.HasValue && gameRoom.GameState.QuestionStartTime != default)
+            {
+                var answerPhaseDuration = AnswerPhaseDuration;
+                var gracePeriodSeconds = 2;
+                var allowedTime = gameRoom.GameState.QuestionStartTime.AddSeconds(answerPhaseDuration + gracePeriodSeconds);
+                var currentTime = DateTime.UtcNow;
+
+                if (currentTime > allowedTime)
+                {
+                    _logger.LogWarning($"Player {player.Name} tried to submit answer after timeout. Allowed until: {allowedTime}, Submitted at: {currentTime}");
+                    await Clients.Caller.SendAsync("Error", "Answer submitted too late. Time has expired.");
+                    return;
+                }
+            }
+
             // Validate the answer submission
             var validation = _validationService.ValidateAnswerSubmission(gameCode, player.Id, answerIndex);
             if (!validation.IsValid)
@@ -589,6 +697,7 @@ public class GameHub : Hub
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, $"Error submitting answer: {ex.Message}");
             await Clients.Caller.SendAsync("Error", "Failed to submit answer: " + ex.Message);
         }
     }
@@ -686,11 +795,12 @@ public class GameHub : Hub
 
         _storage.UpdateGameRoom(gameRoom);
 
-        // Notify all players that the same player continues
+        // Notify all players that the same player continues with duration (client handles countdown)
         await Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = player.Id,
-            TimeLimit = 60,
+            TimeLimit = QuestionSelectionDuration,
+            Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
             PlayerContinues = true,
             ContinuingPlayerName = player.Name
@@ -744,7 +854,8 @@ public class GameHub : Hub
         await Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = currentPlayer?.Id,
-            TimeLimit = 60,
+            TimeLimit = QuestionSelectionDuration,
+            Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
             PlayerContinues = false
         });
@@ -860,22 +971,106 @@ public class GameHub : Hub
     {
         try
         {
+            // Try to get player by connection ID first
             var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
-            if (player == null) return;
+            
+            // If not found by connection ID, try to find by game room and authenticated user
+            if (player == null)
+            {
+                var gameRoomCheck = await _gameService.GetGameStatusAsync(gameCode);
+                if (gameRoomCheck != null)
+                {
+                    // Try to get authenticated user ID
+                    var userId = Context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                    
+                    if (!string.IsNullOrEmpty(userId))
+                    {
+                        // Find player by user ID in the game room
+                        player = gameRoomCheck.Players.FirstOrDefault(p => p.UserId == userId);
+                    }
+                    
+                    // If still not found, try to match by connection ID in the game room players
+                    if (player == null)
+                    {
+                        foreach (var gamePlayer in gameRoomCheck.Players)
+                        {
+                            var storedPlayer = _storage.GetPlayer(gamePlayer.Id);
+                            if (storedPlayer != null && storedPlayer.ConnectionId == Context.ConnectionId)
+                            {
+                                player = storedPlayer;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            if (player == null)
+            {
+                _logger.LogWarning($"NotifyPlayerTimeout: Could not find player for connection {Context.ConnectionId} in game {gameCode}");
+                await Clients.Caller.SendAsync("Error", "Player not found. Please rejoin the game.");
+                return;
+            }
+            
+            // Ensure connection ID is set
+            await _playerService.SetPlayerConnectionAsync(player.Id, Context.ConnectionId);
 
             var gameRoom = await _gameService.GetGameStatusAsync(gameCode);
-            if (gameRoom == null || gameRoom.GameState.CurrentQuestionId == null) return;
-
-            // Check if this player is the current answering player
-            if (gameRoom.GameState.CurrentPlayerId == player.Id)
+            if (gameRoom == null)
             {
-                _logger.LogInformation($"Player {player.Name} notified timeout for themselves");
-                await HandlePlayerTimeout(gameCode, player.Id);
+                await Clients.Caller.SendAsync("Error", "Game not found");
+                return;
+            }
+
+            // Verify this player is the current player
+            if (gameRoom.GameState.CurrentPlayerId != player.Id)
+            {
+                _logger.LogWarning($"Player {player.Name} tried to notify timeout but is not the current player (Current: {gameRoom.GameState.CurrentPlayerId}, Player: {player.Id})");
+                return;
+            }
+
+            // Determine timeout type based on current game state
+            var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+            var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
+            var currentStateId = gameRoom.GameState.CurrentGameStateId;
+
+            string timeoutType;
+            if (currentStateId == selectingQuestionStateId)
+            {
+                // We're in question selection phase
+                timeoutType = "QuestionSelection";
+            }
+            else if (currentStateId == answeringQuestionStateId)
+            {
+                // We're in answer phase
+                timeoutType = "Answer";
+            }
+            else
+            {
+                // Invalid state for timeout
+                _logger.LogWarning($"Player {player.Name} tried to notify timeout but game is in invalid state (StateId: {currentStateId})");
+                await Clients.Caller.SendAsync("Error", "Cannot process timeout in current game state");
+                return;
+            }
+
+            _logger.LogInformation($"Player {player.Name} notified {timeoutType} timeout for themselves (StateId: {currentStateId})");
+
+            // Handle timeout based on determined type
+            if (timeoutType == "QuestionSelection")
+            {
+                // Use game state service to handle question selection timeout
+                await _gameStateService.HandleQuestionSelectionTimeout(gameCode, player.Id);
+            }
+            else if (timeoutType == "Answer")
+            {
+                // Use game state service to handle answer timeout
+                await _gameStateService.ProcessTimeoutAsIncorrectAnswer(gameCode, player.Id);
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError($"Error handling player timeout notification: {ex.Message}");
+            _logger.LogError(ex, $"Error handling player timeout notification: {ex.Message}");
+            await Clients.Caller.SendAsync("Error", "Failed to process timeout: " + ex.Message);
         }
     }
 
@@ -943,11 +1138,11 @@ public class GameHub : Hub
                         NewPlayerId = nextPlayer.Id,
                         NewPlayerName = nextPlayer.Name,
                         Reason = "Player disconnected during answering",
-                        TimeLimit = 15 // Give the new player 15 seconds to answer
+                        TimeLimit = AnswerPhaseDuration // Give the new player time to answer
                     });
 
                     // Start a new timer for the new player
-                    _ = Task.Delay(15000).ContinueWith(async _ =>
+                    _ = Task.Delay(AnswerPhaseDuration * 1000).ContinueWith(async _ =>
                     {
                         var currentGameRoom = await _gameService.GetGameStatusAsync(gameCode);
                         if (currentGameRoom?.GameState.CurrentQuestionId == gameRoom.GameState.CurrentQuestionId && 
@@ -1014,12 +1209,13 @@ public class GameHub : Hub
                 {
                     PlayerId = nextPlayer.Id,
                     PlayerName = nextPlayer.Name,
-                    TimeLimit = 15,
+                    TimeLimit = AnswerPhaseDuration,
+                    Duration = AnswerPhaseDuration, // Duration in seconds for client timer
                     Reason = "Previous player timed out"
                 });
 
                 // Start timer for the new player
-                _ = Task.Delay(15000).ContinueWith(async _ =>
+                _ = Task.Delay(AnswerPhaseDuration * 1000).ContinueWith(async _ =>
                 {
                     var currentGameRoom = await _gameService.GetGameStatusAsync(gameCode);
                     if (currentGameRoom?.GameState.CurrentQuestionId == gameRoom.GameState.CurrentQuestionId && 

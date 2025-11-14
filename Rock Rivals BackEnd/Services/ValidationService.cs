@@ -325,10 +325,24 @@ public class ValidationService : IValidationService
             return new ValidationResult { IsValid = false, Errors = errors };
         }
 
-        // Check if player is the creator
-        if (gameRoom.CreatorId != creatorId)
+        // Check if player is in the game
+        var player = gameRoom.Players.FirstOrDefault(p => p.Id == creatorId);
+        if (player == null)
         {
-            errors.Add("Only the game creator can start the game");
+            errors.Add("Player is not in this game");
+        }
+
+        // Allow any player to start the game if all players have joined (for auto-start timer)
+        // Otherwise, only the creator can start
+        if (gameRoom.Players.Count == gameRoom.MaxPlayers)
+        {
+            // All players have joined - any player can start (auto-start timer scenario)
+            // No additional check needed
+        }
+        else if (gameRoom.CreatorId != creatorId)
+        {
+            // Not all players have joined - only creator can start
+            errors.Add("Only the game creator can start the game before all players join");
         }
 
         // Check game status

@@ -109,10 +109,32 @@
                     {
                         @if (GameRoom.Players.Count >= 2)
                         {
-                            <div class="text-center mb-4">
-                                <h5><i class="bi bi-check-circle-fill text-success"></i> Ready to Start!</h5>
-                                <p class="text-muted">Categories are selected and players have joined. Ready to start the game!</p>
-                            </div>
+                            @if (showAutoStartTimer && GameRoom.Players.Count == GameRoom.MaxPlayers)
+                            {
+                                <!-- Auto-Start Timer Display -->
+                                <div class="alert alert-info text-center mb-4">
+                                    <h5><i class="bi bi-hourglass-split"></i> Game Starting Automatically!</h5>
+                                    <div class="mt-3">
+                                        <div class="display-4 fw-bold text-primary mb-2">@autoStartTimerRemaining</div>
+                                        <p class="mb-0">Game will start in <strong>@autoStartTimerRemaining</strong> second@(autoStartTimerRemaining != 1 ? "s" : "")</p>
+                                    </div>
+                                    <div class="progress mt-3" style="height: 10px;">
+                                        @{
+                                            var maxDuration = 30; // Default auto-start timer duration
+                                            var progress = maxDuration > 0 ? ((double)autoStartTimerRemaining / maxDuration) * 100 : 0;
+                                        }
+                                        <div class="progress-bar progress-bar-striped progress-bar-animated @(autoStartTimerRemaining <= 10 ? "bg-danger" : "bg-info")" 
+                                             style="width: @progress%"></div>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-center mb-4">
+                                    <h5><i class="bi bi-check-circle-fill text-success"></i> Ready to Start!</h5>
+                                    <p class="text-muted">Categories are selected and players have joined. Ready to start the game!</p>
+                                </div>
+                            }
                             
                             <div class="row justify-content-center">
                                 @if (selectedCategories.Count > 0)
@@ -200,9 +222,31 @@
                     else
                     {
                         <div class="text-center">
-                            <i class="bi bi-hourglass text-muted" style="font-size: 3rem;"></i>
-                            <h5 class="mt-3">Waiting for Game to Start</h5>
-                            <p class="text-muted">Waiting for <strong>@GameRoom.Players.FirstOrDefault(p => p.IsCreator)?.Name</strong> to start the game...</p>
+                            @if (showAutoStartTimer && GameRoom.Players.Count == GameRoom.MaxPlayers)
+                            {
+                                <!-- Auto-Start Timer Display for Non-Creators -->
+                                <div class="alert alert-info mb-4">
+                                    <h5><i class="bi bi-hourglass-split"></i> Game Starting Automatically!</h5>
+                                    <div class="mt-3">
+                                        <div class="display-4 fw-bold text-primary mb-2">@autoStartTimerRemaining</div>
+                                        <p class="mb-0">Game will start in <strong>@autoStartTimerRemaining</strong> second@(autoStartTimerRemaining != 1 ? "s" : "")</p>
+                                    </div>
+                                    <div class="progress mt-3" style="height: 10px;">
+                                        @{
+                                            var maxDuration = 30; // Default auto-start timer duration
+                                            var progress = maxDuration > 0 ? ((double)autoStartTimerRemaining / maxDuration) * 100 : 0;
+                                        }
+                                        <div class="progress-bar progress-bar-striped progress-bar-animated @(autoStartTimerRemaining <= 10 ? "bg-danger" : "bg-info")" 
+                                             style="width: @progress%"></div>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <i class="bi bi-hourglass text-muted" style="font-size: 3rem;"></i>
+                                <h5 class="mt-3">Waiting for Game to Start</h5>
+                                <p class="text-muted">Waiting for <strong>@GameRoom.Players.FirstOrDefault(p => p.IsCreator)?.Name</strong> to start the game...</p>
+                            }
                             
                             <div class="mt-4">
                                 <h6>Selected Categories:</h6>
@@ -254,6 +298,8 @@
     [Parameter] public Action? OnGameLeft { get; set; }
 
     private List<Category> selectedCategories = new();
+    private int autoStartTimerRemaining = 0;
+    private bool showAutoStartTimer = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -264,9 +310,19 @@
             GameHub.GameStarted += OnGameStarted;
             GameHub.PlayerDisconnected += OnPlayerDisconnected;
             GameHub.GameRoomUpdated += OnGameRoomUpdated;
+            GameHub.AutoStartTimerUpdated += OnAutoStartTimerUpdated;
+            GameHub.AutoStartTimerExpired += OnAutoStartTimerExpired;
             
             // Load selected categories if game room has category IDs
             await LoadSelectedCategories();
+            
+            // Check if auto-start timer is already running
+            var remaining = GameHub.GetAutoStartTimerRemaining();
+            if (remaining > 0)
+            {
+                autoStartTimerRemaining = remaining;
+                showAutoStartTimer = true;
+            }
         }
         catch (Exception ex)
         {
@@ -379,6 +435,10 @@
 
     private void OnGameStarted(GameRoom gameRoom)
     {
+        // Hide auto-start timer when game starts
+        showAutoStartTimer = false;
+        autoStartTimerRemaining = 0;
+        
         // Update all relevant properties from the server response
         GameRoom.Status = gameRoom.Status;
         GameRoom.CurrentPlayerId = gameRoom.CurrentPlayerId;
@@ -421,12 +481,28 @@
         return GameRoom.Status == GameStatus.Waiting && GameRoom.Players.Count == 0;
     }
 
+    private void OnAutoStartTimerUpdated(int remainingSeconds)
+    {
+        autoStartTimerRemaining = remainingSeconds;
+        showAutoStartTimer = true;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnAutoStartTimerExpired()
+    {
+        showAutoStartTimer = false;
+        autoStartTimerRemaining = 0;
+        InvokeAsync(StateHasChanged);
+    }
+
     public ValueTask DisposeAsync()
     {
         GameHub.CategoriesSelected -= OnCategoriesSelected;
         GameHub.GameStarted -= OnGameStarted;
         GameHub.PlayerDisconnected -= OnPlayerDisconnected;
         GameHub.GameRoomUpdated -= OnGameRoomUpdated;
+        GameHub.AutoStartTimerUpdated -= OnAutoStartTimerUpdated;
+        GameHub.AutoStartTimerExpired -= OnAutoStartTimerExpired;
         return ValueTask.CompletedTask;
     }
 } 

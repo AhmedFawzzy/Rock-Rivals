@@ -11,7 +11,7 @@
             @if (AuthService.IsAuthenticated)
             {
                 <div class="d-flex align-items-center">
-                    <span class="me-3 text-muted">Welcome, @AuthService.CurrentUser?.DisplayName</span>
+                    <span class="me-3 text-muted">Welcome, @GetDisplayName()</span>
                     <button class="btn btn-outline-danger btn-sm" @onclick="HandleLogout">
                         <i class="bi bi-box-arrow-right"></i> Logout
                     </button>
@@ -30,6 +30,19 @@
 </div>
 
 @code {
+    private string GetDisplayName()
+    {
+        var user = AuthService.CurrentUser;
+        if (user == null) return "Guest";
+        
+        // Prefer FirstName, fallback to DisplayName, then Email
+        return !string.IsNullOrEmpty(user.FirstName) 
+            ? user.FirstName 
+            : (!string.IsNullOrEmpty(user.DisplayName) 
+                ? user.DisplayName 
+                : user.Email);
+    }
+
     private async Task HandleLogout()
     {
         try

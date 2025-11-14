@@ -16,7 +16,7 @@ namespace Rock_Rivals_Client.Services;
 public class GameHubService : IAsyncDisposable
 {
     private HubConnection? _hubConnection;
-    private readonly string _hubUrl = "https://localhost:7298/gamehub"; // Backend URL
+    private readonly string _hubUrl = "http://localhost:5157/gamehub"; // Backend URL
     private readonly IJSRuntime _jsRuntime;
     private readonly AuthService _authService;
     private bool _isReconnecting = false;
@@ -27,12 +27,13 @@ public class GameHubService : IAsyncDisposable
     public event Action<bool>? ConnectionStateChanged; // true = connected, false = disconnected
     public event Action<GameRoom>? GameCreated;
     public event Action<Player>? PlayerJoined;
+    public event Action<Player>? PlayerReconnected;
     public event Action<string>? PlayerLeft;
     public event Action<string>? PlayerDisconnected;
     public event Action<GameRoom>? GameRoomUpdated;
     public event Action<List<Category>>? CategoriesSelected;
     public event Action<GameRoom>? GameStarted;
-    public event Action<string, int, bool, string>? TurnStarted;
+    public event Action<string, int, bool, string>? TurnStarted; // playerId, duration, playerContinues, continuingPlayerName
     public event Action<Question>? QuestionSelected;
     public event Action<string, string, bool, string>? PlayerAnswered;
     public event Action<object>? CorrectAnswerRevealed;
@@ -44,21 +45,29 @@ public class GameHubService : IAsyncDisposable
     public event Action? GameLeft;
     public event Action<Question, string, int>? QuestionRepeated;
     
-    // New backend-driven events
-    public event Action<string, string, int, DateTime>? TimerStarted;
-    public event Action<string, string, int, int>? TimerUpdate; // New event for synchronized timer updates (type, playerId, remainingSeconds, maxDuration)
+    // Timer events - clients handle countdown locally, server only sends cancellation events
     public event Action<string, string>? TimerCancelled;
     public event Action? AllTimersCancelled;
     public event Action<string, string, string>? PlayerTimedOut;
     public event Action<string, string>? PhaseChanged;
     public event Action<List<Question>>? CategoryQuestionsLoaded;
     public event Action<object>? GameEnded;
+    public event Action<object>? GameCancelled;
+    
+    // Auto-start timer event - fires when timer countdown updates (for UI display)
+    public event Action<int>? AutoStartTimerUpdated; // Remaining seconds
+    public event Action? AutoStartTimerExpired; // Fires when timer reaches 0
 
     public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
     public bool IsReconnecting => _isReconnecting;
     
     public Player? CurrentPlayer { get; private set; }
     public GameRoom? CurrentGameRoom { get; private set; }
+    
+    // Auto-start timer state
+    private System.Timers.Timer? _autoStartTimer;
+    private int _autoStartRemainingSeconds = 0;
+    private string? _autoStartGameCode;
 
     public GameHubService(IJSRuntime jsRuntime, AuthService authService)
     {
@@ -177,6 +186,47 @@ public class GameHubService : IAsyncDisposable
             }
         });
 
+        _hubConnection.On<object>("PlayerReconnected", (data) =>
+        {
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var json = JsonSerializer.Serialize(data);
+            Console.WriteLine($"PlayerReconnected raw data: {json}");
+            
+            try
+            {
+                var player = JsonSerializer.Deserialize<Player>(json, options);
+                if (player != null)
+                {
+                    Console.WriteLine($"PlayerReconnected event received: {player.Name} (ID: {player.Id})");
+                    if (CurrentGameRoom != null)
+                    {
+                        // Update player in the game room if they already exist, otherwise add them
+                        var existingPlayer = CurrentGameRoom.Players.FirstOrDefault(p => p.Id == player.Id);
+                        if (existingPlayer != null)
+                        {
+                            // Update existing player
+                            var index = CurrentGameRoom.Players.IndexOf(existingPlayer);
+                            CurrentGameRoom.Players[index] = player;
+                        }
+                        else
+                        {
+                            CurrentGameRoom.Players.Add(player);
+                        }
+                        Console.WriteLine($"Updated player in CurrentGameRoom. Total players: {CurrentGameRoom.Players.Count}");
+                    }
+                    PlayerReconnected?.Invoke(player);
+                }
+                else
+                {
+                    Console.WriteLine("Failed to deserialize PlayerReconnected data");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error deserializing PlayerReconnected data: {ex.Message}");
+            }
+        });
+
         _hubConnection.On<object>("GameJoined", (data) =>
         {
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
@@ -227,6 +277,9 @@ public class GameHubService : IAsyncDisposable
             
             try
             {
+                // Stop auto-start timer when game starts
+                StopAutoStartTimer();
+                
                 var jsonDoc = JsonDocument.Parse(json);
                 var gameRoomJson = jsonDoc.RootElement.GetProperty("gameRoom").GetRawText();
                 var gameRoom = JsonSerializer.Deserialize<GameRoom>(gameRoomJson, options);
@@ -254,24 +307,48 @@ public class GameHubService : IAsyncDisposable
             var jsonDoc = JsonDocument.Parse(json);
             var currentPlayerId = jsonDoc.RootElement.GetProperty("currentPlayerId").GetString();
             var timeLimit = jsonDoc.RootElement.GetProperty("timeLimit").GetInt32();
+            var duration = jsonDoc.RootElement.TryGetProperty("duration", out var durationElement) ? durationElement.GetInt32() : timeLimit;
             var playerContinues = jsonDoc.RootElement.TryGetProperty("playerContinues", out var playerContinuesElement) ? playerContinuesElement.GetBoolean() : false;
             var continuingPlayerName = jsonDoc.RootElement.TryGetProperty("continuingPlayerName", out var continuingPlayerNameElement) ? continuingPlayerNameElement.GetString() : "";
-            TurnStarted?.Invoke(currentPlayerId ?? "", timeLimit, playerContinues, continuingPlayerName ?? "");
+            TurnStarted?.Invoke(currentPlayerId ?? "", duration, playerContinues, continuingPlayerName ?? "");
         });
 
         _hubConnection.On<object>("QuestionSelected", (data) =>
         {
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             var json = JsonSerializer.Serialize(data);
-            var jsonDoc = JsonDocument.Parse(json);
-            var question = new Question
+            Console.WriteLine($"QuestionSelected raw data: {json}");
+            
+            try
             {
-                Id = jsonDoc.RootElement.GetProperty("id").GetInt32(),
-                QuestionText = jsonDoc.RootElement.GetProperty("question").GetString() ?? "",
-                Answers = JsonSerializer.Deserialize<List<Answer>>(jsonDoc.RootElement.GetProperty("answers").GetRawText(), options) ?? new(),
-                CurrentPlayerId = jsonDoc.RootElement.GetProperty("currentPlayerId").GetString() ?? ""
-            };
-            QuestionSelected?.Invoke(question);
+                var jsonDoc = JsonDocument.Parse(json);
+                var root = jsonDoc.RootElement;
+                
+                var question = new Question
+                {
+                    Id = root.TryGetProperty("id", out var id) ? id.GetInt32() : 0,
+                    CategoryId = root.TryGetProperty("categoryId", out var catId) ? catId.GetInt32() : 0,
+                    QuestionText = root.TryGetProperty("question", out var q) ? q.GetString() ?? "" : "",
+                    Answers = root.TryGetProperty("answers", out var answers) ? 
+                             JsonSerializer.Deserialize<List<Answer>>(answers.GetRawText(), options) ?? new() : new(),
+                    CorrectAnswerIndex = root.TryGetProperty("correctAnswerIndex", out var correctIdx) ? correctIdx.GetInt32() : 0,
+                    Points = root.TryGetProperty("points", out var points) ? points.GetInt32() : 100,
+                    IsUsed = root.TryGetProperty("isUsed", out var isUsed) ? isUsed.GetBoolean() : true,
+                    CurrentPlayerId = root.TryGetProperty("currentPlayerId", out var currentPlayerId) ? currentPlayerId.GetString() ?? "" :
+                                     CurrentGameRoom?.CurrentPlayerId ?? "",
+                    Duration = root.TryGetProperty("duration", out var duration) ? duration.GetInt32() : 15 // Duration for first player to answer
+                };
+                
+                Console.WriteLine($"QuestionSelected: Question {question.Id} - {question.QuestionText}, Duration: {question.Duration}s");
+                QuestionSelected?.Invoke(question);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error deserializing QuestionSelected data: {ex.Message}");
+                Console.WriteLine($"Stack trace: {ex.StackTrace}");
+                Console.WriteLine($"Raw data: {json}");
+                Error?.Invoke($"Failed to process question selection: {ex.Message}");
+            }
         });
 
         _hubConnection.On<object>("PlayerAnswered", (data) =>
@@ -352,7 +429,9 @@ public class GameHubService : IAsyncDisposable
             
             try
             {
-                var updatedGameRoom = JsonSerializer.Deserialize<GameRoom>(json, options);
+                var jsonDoc = JsonDocument.Parse(json);
+                var gameRoomJson = jsonDoc.RootElement.GetProperty("gameRoom").GetRawText();
+                var updatedGameRoom = JsonSerializer.Deserialize<GameRoom>(gameRoomJson, options);
                 
                 if (updatedGameRoom != null)
                 {
@@ -421,29 +500,7 @@ public class GameHubService : IAsyncDisposable
             QuestionRepeated?.Invoke(question, playerName, repeatCount);
         });
 
-        // New backend-driven events
-        _hubConnection.On<object>("TimerStarted", (data) =>
-        {
-            var json = JsonSerializer.Serialize(data);
-            var jsonDoc = JsonDocument.Parse(json);
-            var type = jsonDoc.RootElement.GetProperty("type").GetString() ?? "";
-            var playerId = jsonDoc.RootElement.GetProperty("playerId").GetString() ?? "";
-            var duration = jsonDoc.RootElement.GetProperty("duration").GetInt32();
-            var startTime = jsonDoc.RootElement.GetProperty("startTime").GetDateTime();
-            TimerStarted?.Invoke(type, playerId, duration, startTime);
-        });
-
-        _hubConnection.On<object>("TimerUpdate", (data) =>
-        {
-            var json = JsonSerializer.Serialize(data);
-            var jsonDoc = JsonDocument.Parse(json);
-            var type = jsonDoc.RootElement.GetProperty("type").GetString() ?? "";
-            var playerId = jsonDoc.RootElement.GetProperty("playerId").GetString() ?? "";
-            var remainingSeconds = jsonDoc.RootElement.GetProperty("remainingSeconds").GetInt32();
-            var maxDuration = jsonDoc.RootElement.GetProperty("maxDuration").GetInt32();
-            TimerUpdate?.Invoke(type, playerId, remainingSeconds, maxDuration);
-        });
-
+        // Timer cancellation events (clients handle countdown locally, server only sends cancellation)
         _hubConnection.On<object>("TimerCancelled", (data) =>
         {
             var json = JsonSerializer.Serialize(data);
@@ -485,6 +542,90 @@ public class GameHubService : IAsyncDisposable
         _hubConnection.On<object>("GameEnded", (data) =>
         {
             GameEnded?.Invoke(data);
+        });
+
+        _hubConnection.On<object>("GameCancelled", (data) =>
+        {
+            var json = JsonSerializer.Serialize(data);
+            Console.WriteLine($"GameCancelled raw data: {json}");
+            
+            try
+            {
+                // Clear the current game state when game is cancelled
+                CurrentPlayer = null;
+                CurrentGameRoom = null;
+                // Stop auto-start timer if running
+                StopAutoStartTimer();
+                Console.WriteLine("GameHubService: Game cancelled, state cleared");
+                GameCancelled?.Invoke(data);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error processing GameCancelled data: {ex.Message}");
+            }
+        });
+
+        // Auto-start timer event - received when all players have joined
+        _hubConnection.On<object>("AutoStartTimerStarted", (data) =>
+        {
+            var json = JsonSerializer.Serialize(data);
+            Console.WriteLine($"AutoStartTimerStarted raw data: {json}");
+            
+            try
+            {
+                var jsonDoc = JsonDocument.Parse(json);
+                var root = jsonDoc.RootElement;
+                
+                // Property names are case-sensitive - match backend casing (Duration, GameCode)
+                int duration = 0;
+                string gameCode = "";
+                
+                // Try to get Duration (capital D) first, fallback to duration (lowercase)
+                if (root.TryGetProperty("Duration", out var durationElement))
+                {
+                    duration = durationElement.GetInt32();
+                }
+                else if (root.TryGetProperty("duration", out var durationElementLower))
+                {
+                    duration = durationElementLower.GetInt32();
+                }
+                else
+                {
+                    Console.WriteLine("Warning: Could not find 'Duration' or 'duration' property in AutoStartTimerStarted event");
+                }
+                
+                // Try to get GameCode (capital G and C) first, fallback to gameCode (lowercase)
+                if (root.TryGetProperty("GameCode", out var gameCodeElement))
+                {
+                    gameCode = gameCodeElement.GetString() ?? "";
+                }
+                else if (root.TryGetProperty("gameCode", out var gameCodeElementLower))
+                {
+                    gameCode = gameCodeElementLower.GetString() ?? "";
+                }
+                else
+                {
+                    Console.WriteLine("Warning: Could not find 'GameCode' or 'gameCode' property in AutoStartTimerStarted event");
+                }
+                
+                if (duration > 0 && !string.IsNullOrEmpty(gameCode))
+                {
+                    Console.WriteLine($"AutoStartTimerStarted: Starting timer for game {gameCode} with duration {duration} seconds");
+                    StartAutoStartTimer(gameCode, duration);
+                }
+                else
+                {
+                    Console.WriteLine($"AutoStartTimerStarted: Invalid data - duration: {duration}, gameCode: {gameCode}");
+                    Error?.Invoke("Failed to start auto-start timer: Invalid timer data received");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error processing AutoStartTimerStarted data: {ex.Message}");
+                Console.WriteLine($"Stack trace: {ex.StackTrace}");
+                Console.WriteLine($"Raw data: {json}");
+                Error?.Invoke($"Failed to start auto-start timer: {ex.Message}");
+            }
         });
 
         try
@@ -553,6 +694,23 @@ public class GameHubService : IAsyncDisposable
         if (_hubConnection is not null)
         {
             await _hubConnection.SendAsync("SubmitAnswer", gameCode, answerIndex);
+        }
+    }
+
+    public async Task NotifyPlayerTimeoutAsync(string gameCode)
+    {
+        if (_hubConnection is not null)
+        {
+            try
+            {
+                await _hubConnection.SendAsync("NotifyPlayerTimeout", gameCode);
+                Console.WriteLine($"GameHubService: Notified server of player timeout for game {gameCode}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"GameHubService: Error notifying timeout: {ex.Message}");
+                Error?.Invoke($"Failed to notify timeout: {ex.Message}");
+            }
         }
     }
 
@@ -706,8 +864,132 @@ public class GameHubService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Starts the auto-start timer countdown. When the timer expires, automatically calls StartGameAsync.
+    /// </summary>
+    private void StartAutoStartTimer(string gameCode, int duration)
+    {
+        // Stop any existing timer
+        StopAutoStartTimer();
+        
+        _autoStartGameCode = gameCode;
+        _autoStartRemainingSeconds = duration;
+        
+        Console.WriteLine($"Starting auto-start timer: {duration} seconds for game {gameCode}");
+        
+        // Create a timer that fires every second
+        _autoStartTimer = new System.Timers.Timer(1000);
+        _autoStartTimer.Elapsed += (sender, e) =>
+        {
+            try
+            {
+                _autoStartRemainingSeconds--;
+                
+                // Notify UI of remaining time
+                AutoStartTimerUpdated?.Invoke(_autoStartRemainingSeconds);
+                
+                Console.WriteLine($"Auto-start timer: {_autoStartRemainingSeconds} seconds remaining for game {gameCode}");
+                
+                if (_autoStartRemainingSeconds <= 0)
+                {
+                    // Save game code BEFORE stopping timer (StopAutoStartTimer clears it)
+                    var savedGameCode = _autoStartGameCode;
+                    
+                    // Timer expired - stop the timer and start the game
+                    StopAutoStartTimer();
+                    Console.WriteLine($"Auto-start timer expired for game {savedGameCode}. Starting game...");
+                    
+                    AutoStartTimerExpired?.Invoke();
+                    
+                    // Call StartGameAsync - the first client whose timer expires will start the game
+                    // Use Task.Run to handle async operation properly in timer callback
+                    if (!string.IsNullOrEmpty(savedGameCode))
+                    {
+                        Console.WriteLine($"Auto-start: Preparing to call StartGameAsync for game {savedGameCode}");
+                        
+                        // Check if hub connection is available
+                        if (_hubConnection == null)
+                        {
+                            Console.WriteLine("ERROR: Hub connection is null, cannot start game");
+                            Error?.Invoke("Cannot start game: Connection lost");
+                            return;
+                        }
+                        
+                        if (_hubConnection.State != Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected)
+                        {
+                            Console.WriteLine($"ERROR: Hub connection is not connected. State: {_hubConnection.State}");
+                            Error?.Invoke("Cannot start game: Connection not established");
+                            return;
+                        }
+                        
+                        Task.Run(async () =>
+                        {
+                            try
+                            {
+                                Console.WriteLine($"Auto-start: Calling StartGameAsync for game {savedGameCode}");
+                                await StartGameAsync(savedGameCode);
+                                Console.WriteLine($"Auto-start: StartGameAsync successfully called for game {savedGameCode}");
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine($"ERROR calling StartGameAsync after auto-start timer: {ex.Message}");
+                                Console.WriteLine($"Stack trace: {ex.StackTrace}");
+                                Error?.Invoke($"Failed to start game: {ex.Message}");
+                            }
+                        });
+                    }
+                    else
+                    {
+                        Console.WriteLine("ERROR: savedGameCode is null or empty, cannot start game");
+                        Error?.Invoke("Cannot start game: Game code not available");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error in auto-start timer callback: {ex.Message}");
+                Console.WriteLine($"Stack trace: {ex.StackTrace}");
+            }
+        };
+        
+        _autoStartTimer.AutoReset = true;
+        _autoStartTimer.Start();
+        
+        // Immediately notify UI of initial countdown
+        AutoStartTimerUpdated?.Invoke(_autoStartRemainingSeconds);
+        Console.WriteLine($"Auto-start timer started and will expire in {duration} seconds");
+    }
+
+    /// <summary>
+    /// Stops the auto-start timer and clears the state.
+    /// </summary>
+    private void StopAutoStartTimer()
+    {
+        if (_autoStartTimer != null)
+        {
+            _autoStartTimer.Stop();
+            _autoStartTimer.Dispose();
+            _autoStartTimer = null;
+            Console.WriteLine("Auto-start timer stopped");
+        }
+        
+        _autoStartRemainingSeconds = 0;
+        _autoStartGameCode = null;
+    }
+
+    /// <summary>
+    /// Gets the current auto-start timer remaining seconds (for UI display).
+    /// </summary>
+    public int GetAutoStartTimerRemaining()
+    {
+        return _autoStartRemainingSeconds;
+    }
+
     public async ValueTask DisposeAsync()
     {
+        // Stop auto-start timer before disposing
+        StopAutoStartTimer();
+        
         if (_hubConnection is not null)
         {
             await _hubConnection.DisposeAsync();

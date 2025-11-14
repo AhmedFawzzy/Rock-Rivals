@@ -48,9 +48,19 @@
         {
             <div class="text-end">
                 <div class="timer-display">
-                <div class="progress" style="width: 200px;">
-                        <div class="progress-bar @(currentTimer.RemainingSeconds <= 10 ? "bg-danger" : "bg-primary")" 
-                             style="width: @(currentTimer.ProgressPercentage)%"></div>
+                    <div class="d-flex flex-column align-items-end">
+                        <div class="mb-2">
+                            <span class="badge @(currentTimer.RemainingSeconds <= 10 ? "bg-danger" : "bg-primary") fs-6 px-3 py-2">
+                                <i class="bi bi-clock"></i> @currentTimer.RemainingSeconds
+                            </span>
+                        </div>
+                        <div class="progress" style="width: 200px; height: 8px;">
+                            <div class="progress-bar @(currentTimer.RemainingSeconds <= 10 ? "bg-danger" : "bg-primary")" 
+                                 style="width: @(currentTimer.ProgressPercentage)%"></div>
+                        </div>
+                        <small class="text-muted mt-1">
+                            @(currentTimer.Type == "QuestionSelection" ? "Select Question" : "Answer Time")
+                        </small>
                     </div>
                 </div>
             </div>
@@ -307,6 +317,7 @@
     private Question? activeQuestion;
     private List<Question> availableQuestions = new();
     private TimerDisplay? currentTimer;
+    private System.Timers.Timer? countdownTimer; // Local countdown timer
     private bool isLoading = false;
     private string errorMessage = "";
     private HashSet<string> playersAnswered = new();
@@ -323,8 +334,7 @@
         GameHub.PlayerAnswered += OnPlayerAnswered;
         GameHub.QuestionEnded += OnQuestionEnded;
         GameHub.NextPlayerTurn += OnNextPlayerTurn;
-        GameHub.TimerStarted += OnTimerStarted;
-        GameHub.TimerUpdate += OnTimerUpdate;
+        // Timer cancellation events (client handles countdown locally)
         GameHub.TimerCancelled += OnTimerCancelled;
         GameHub.AllTimersCancelled += OnAllTimersCancelled;
         GameHub.PlayerTimedOut += OnPlayerTimedOut;
@@ -339,7 +349,7 @@
     }
 
     // Event Handlers - All reactive to server
-    private void OnTurnStarted(string playerId, int timeLimit, bool playerContinues, string continuingPlayerName)
+    private void OnTurnStarted(string playerId, int duration, bool playerContinues, string continuingPlayerName)
     {
         currentPlayerId = playerId;
         currentPhase = "SelectingQuestion";
@@ -351,6 +361,12 @@
         readingTimePlayerId = null;
         availableQuestions.Clear();
         playersAnswered.Clear();
+        
+        // Stop any existing timer
+        StopCountdownTimer();
+        
+        // Start local countdown timer for question selection
+        StartLocalTimer("QuestionSelection", playerId, duration);
         
         // Messages now handled by toaster notifications in Home.razor
         
@@ -365,6 +381,14 @@
         currentAnsweringPlayerId = currentPlayerId; // Question selector answers first
         isInReadingTime = false; // Reset reading time for new question
         readingTimePlayerId = null;
+        
+        // Stop any existing timer
+        StopCountdownTimer();
+        
+        // Start local countdown timer for first player to answer
+        var duration = question.Duration > 0 ? question.Duration : 15;
+        StartLocalTimer("Answer", question.CurrentPlayerId, duration);
+        
         // Messages now handled by toaster notifications in Home.razor
         _ = InvokeAsync(StateHasChanged);
     }
@@ -372,6 +396,13 @@
     private void OnPlayerAnswered(string playerId, string playerName, bool isCorrect, string message)
     {
         playersAnswered.Add(playerId);
+        
+        // Stop timer if this player was the one with the active timer
+        if (currentTimer?.PlayerId == playerId)
+        {
+            StopCountdownTimer();
+        }
+        
         StartAnswerCooldown(); // Start 5-second cooldown
         // Messages now handled by toaster notifications in Home.razor
         _ = InvokeAsync(StateHasChanged);
@@ -381,6 +412,9 @@
     {
         try
         {
+            // Stop any running timer
+            StopCountdownTimer();
+            
             Console.WriteLine($"GamePlay: OnQuestionEnded called with results: {JsonSerializer.Serialize(results)}");
             
             // Parse the results to get updated scores
@@ -431,17 +465,24 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private void OnNextPlayerTurn(string playerId, string playerName, int timeLimit)
+    private void OnNextPlayerTurn(string playerId, string playerName, int duration)
     {
         currentAnsweringPlayerId = playerId; // Update who can answer
         isInReadingTime = true; // Start reading time
         readingTimePlayerId = playerId;
         
-        // End reading time after 5 seconds
+        // Stop any existing timer
+        StopCountdownTimer();
+        
+        // End reading time after 5 seconds, then start answer timer
         _ = Task.Delay(5000).ContinueWith(async _ =>
         {
             isInReadingTime = false;
             readingTimePlayerId = null;
+            
+            // Start local countdown timer for this player to answer
+            StartLocalTimer("Answer", playerId, duration);
+            
             await InvokeAsync(StateHasChanged);
         });
         
@@ -449,42 +490,19 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private void OnTimerStarted(string type, string playerId, int duration, DateTime startTime)
-    {
-        currentTimer = new TimerDisplay
-        {
-            Type = type,
-            PlayerId = playerId,
-            Duration = duration,
-            RemainingSeconds = duration, // Initialize with full duration
-            MaxDuration = duration // Set max duration
-        };
-        _ = InvokeAsync(StateHasChanged);
-    }
-
-    private void OnTimerUpdate(string type, string playerId, int remainingSeconds, int maxDuration)
-    {
-        if (currentTimer?.Type == type && currentTimer.PlayerId == playerId)
-        {
-            currentTimer.RemainingSeconds = remainingSeconds;
-            currentTimer.MaxDuration = maxDuration;
-            _ = InvokeAsync(StateHasChanged);
-        }
-    }
-
     private void OnTimerCancelled(string type, string playerId)
     {
+        // Stop local timer if it matches the cancelled timer
         if (currentTimer?.Type == type && currentTimer.PlayerId == playerId)
         {
-            currentTimer = null;
+            StopCountdownTimer();
         }
-        _ = InvokeAsync(StateHasChanged);
     }
 
     private void OnAllTimersCancelled()
     {
-        currentTimer = null;
-        _ = InvokeAsync(StateHasChanged);
+        // Stop any running local timer
+        StopCountdownTimer();
     }
 
     private void OnPlayerTimedOut(string playerId, string type, string message)
@@ -663,16 +681,134 @@
         GameHub.PlayerAnswered -= OnPlayerAnswered;
         GameHub.QuestionEnded -= OnQuestionEnded;
         GameHub.NextPlayerTurn -= OnNextPlayerTurn;
-        GameHub.TimerStarted -= OnTimerStarted;
-        GameHub.TimerUpdate -= OnTimerUpdate;
+        // Timer cancellation events
         GameHub.TimerCancelled -= OnTimerCancelled;
         GameHub.AllTimersCancelled -= OnAllTimersCancelled;
+        
+        // Stop any running timers
+        StopCountdownTimer();
         GameHub.PlayerTimedOut -= OnPlayerTimedOut;
         GameHub.PhaseChanged -= OnPhaseChanged;
         GameHub.CategoryQuestionsLoaded -= OnCategoryQuestionsLoaded;
         GameHub.GameRoomUpdated -= OnGameRoomUpdated;
         GameHub.Error -= OnError;
         return ValueTask.CompletedTask;
+    }
+
+    private void StartLocalTimer(string type, string playerId, int duration)
+    {
+        // Stop any existing timer first
+        StopCountdownTimer();
+        
+        Console.WriteLine($"GamePlay: Starting local timer - Type: {type}, PlayerId: {playerId}, Duration: {duration}s");
+        
+        // Create timer display
+        currentTimer = new TimerDisplay
+        {
+            Type = type,
+            PlayerId = playerId,
+            Duration = duration,
+            RemainingSeconds = duration,
+            MaxDuration = duration,
+            StartTime = DateTime.UtcNow
+        };
+        
+        // Store the game code at timer start
+        var gameCodeAtStart = GameRoom?.Code;
+        
+        // Create a timer that fires every second
+        countdownTimer = new System.Timers.Timer(1000); // 1 second interval
+        countdownTimer.Elapsed += async (sender, e) =>
+        {
+            try
+            {
+                // Capture current timer state before checking
+                var timer = currentTimer;
+                if (timer == null)
+                {
+                    // Timer was cleared, stop
+                    if (countdownTimer != null)
+                    {
+                        countdownTimer.Stop();
+                        countdownTimer.Dispose();
+                        countdownTimer = null;
+                    }
+                    return;
+                }
+                
+                // Check if this is still the active timer
+                if (timer.Type == type && timer.PlayerId == playerId)
+                {
+                    // Decrement remaining seconds
+                    timer.RemainingSeconds = Math.Max(0, timer.RemainingSeconds - 1);
+                    
+                    Console.WriteLine($"GamePlay: Timer tick - Type: {type}, PlayerId: {playerId}, Remaining: {timer.RemainingSeconds}s");
+                    
+                    // Update UI
+                    await InvokeAsync(StateHasChanged);
+                    
+                    // Stop timer if it reached zero
+                    if (timer.RemainingSeconds <= 0)
+                    {
+                        Console.WriteLine($"GamePlay: Timer expired! Type: {type}, PlayerId: {playerId}");
+                        
+                        // Capture values before stopping timer
+                        var timerPlayerId = timer.PlayerId;
+                        var gameCode = GameRoom?.Code ?? gameCodeAtStart;
+                        
+                        StopCountdownTimer();
+                        
+                        // Notify server that the timer expired
+                        // Server will validate if this player is the current player
+                        if (!string.IsNullOrEmpty(gameCode))
+                        {
+                            try
+                            {
+                                Console.WriteLine($"GamePlay: Calling NotifyPlayerTimeoutAsync for game {gameCode}");
+                                await GameHub.NotifyPlayerTimeoutAsync(gameCode);
+                                Console.WriteLine($"GamePlay: Successfully notified server of timeout for player {timerPlayerId} in game {gameCode}");
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine($"GamePlay: Error notifying timeout: {ex.Message}");
+                                Console.WriteLine($"GamePlay: Stack trace: {ex.StackTrace}");
+                            }
+                        }
+                        else
+                        {
+                            Console.WriteLine($"GamePlay: Cannot notify timeout - GameRoom.Code is null or empty");
+                        }
+                    }
+                }
+                else
+                {
+                    // Timer was cancelled or changed, stop counting
+                    Console.WriteLine($"GamePlay: Timer mismatch - stopping. Expected: {type}/{playerId}, Got: {timer?.Type}/{timer?.PlayerId}");
+                    StopCountdownTimer();
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"GamePlay: Exception in timer elapsed handler: {ex.Message}");
+                Console.WriteLine($"GamePlay: Stack trace: {ex.StackTrace}");
+                StopCountdownTimer();
+            }
+        };
+        countdownTimer.AutoReset = true;
+        countdownTimer.Start();
+        
+        Console.WriteLine($"GamePlay: Timer started successfully");
+    }
+
+    private void StopCountdownTimer()
+    {
+        if (countdownTimer != null)
+        {
+            countdownTimer.Stop();
+            countdownTimer.Dispose();
+            countdownTimer = null;
+        }
+        currentTimer = null;
     }
 
     private class TimerDisplay
@@ -682,6 +818,7 @@
         public int Duration { get; set; }
         public int RemainingSeconds { get; set; }
         public int MaxDuration { get; set; }
+        public DateTime? StartTime { get; set; } // Optional: for reference
         
         public double ProgressPercentage => MaxDuration > 0 ? ((double)RemainingSeconds / MaxDuration) * 100 : 0;
     }

@@ -6,7 +6,7 @@ public interface IRockRivalsService
 {
     // Hub Operations (Main Game Operations)
     Task<int> CreateGameAsync(string creatorId, string gameName, string creatorName, int maxPlayers = 4, string code = "");
-    Task<int> CreatePlayerAsync(int gameId, string playerName, string joinOrder, bool isCreator);
+    Task<int> CreatePlayerAsync(int gameId, string playerName, string playerId, bool isCreator, int joinOrder);
     Task<bool> AddCategoryToGameAsync(int gameId, int categoryId);
     Task<bool> UpdateGameStatusAsync(int gameId, int newState);
     Task<bool> UpdatePlayerStatusAsync(int gameId, int playerId, int newStatus);
@@ -95,4 +95,13 @@ public interface IRockRivalsService
     Task<DataTable> GetQuestionsByCategoryAsync(int categoryId);
     Task<DataTable> GetActiveQuestionsAsync();
     Task<DataTable> GetQuestionsByDifficultyAsync(int difficultyLevel);
+    
+    // Game States Operations
+    Task<DataTable> GetAllGameStatesAsync();
+    Task<DataTable> GetGameStateByIdAsync(int id);
+    Task<DataTable> GetActiveGameStatesAsync();
+    
+    // Timer Summary Operations
+    Task<DataTable> GetActiveTimerSummariesAsync();
+    Task<DataTable> GetTimerSummaryByStateIdAsync(int stateId);
 }

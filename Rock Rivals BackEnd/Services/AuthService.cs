@@ -79,6 +79,7 @@ public class AuthService : IAuthService
                     Id = user.Id,
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? user.UserName!,
+                    FirstName = user.FirstName,
                     CreatedAt = user.CreatedAt,
                     LastLoginAt = user.LastLoginAt,
                     Phone = user.Phone,
@@ -157,6 +158,7 @@ public class AuthService : IAuthService
                     Id = user.Id,
                     Email = user.Email!,
                     DisplayName = user.DisplayName,
+                    FirstName = user.FirstName,
                     CreatedAt = user.CreatedAt,
                     LastLoginAt = null,
                     Phone = user.Phone,
@@ -220,6 +222,7 @@ public class AuthService : IAuthService
                     Id = user.Id,
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? user.UserName!,
+                    FirstName = user.FirstName,
                     CreatedAt = user.CreatedAt,
                     LastLoginAt = user.LastLoginAt,
                     Phone = user.Phone,
@@ -325,7 +328,8 @@ public class AuthService : IAuthService
             new(ClaimTypes.NameIdentifier, user.Id),
             new(ClaimTypes.Email, user.Email!),
             new(ClaimTypes.Name, user.DisplayName ?? user.UserName!),
-            new("display_name", user.DisplayName ?? user.UserName!)
+            new("display_name", user.DisplayName ?? user.UserName!),
+            new("first_name", user.FirstName ?? "")
         };
 
         var roles = await _userManager.GetRolesAsync(user);
@@ -523,6 +527,7 @@ public class AuthService : IAuthService
                     Id = user.Id,
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? user.UserName!,
+                    FirstName = user.FirstName,
                     CreatedAt = user.CreatedAt,
                     LastLoginAt = user.LastLoginAt,
                     Phone = user.Phone,
@@ -689,6 +694,7 @@ public class AuthService : IAuthService
                     Id = user.Id,
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? user.UserName!,
+                    FirstName = user.FirstName,
                     CreatedAt = user.CreatedAt,
                     LastLoginAt = user.LastLoginAt,
                     Phone = user.Phone,

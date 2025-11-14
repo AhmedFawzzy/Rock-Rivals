@@ -10,12 +10,29 @@ public class QuestionService : IQuestionService
     private readonly InMemoryStorage _storage;
     private readonly IRockRivalsService _rockRivalsService;
     private readonly ILogger<QuestionService> _logger;
+    private readonly IConfiguration _configuration;
 
-    public QuestionService(InMemoryStorage storage, IRockRivalsService rockRivalsService, ILogger<QuestionService> logger)
+    public QuestionService(InMemoryStorage storage, IRockRivalsService rockRivalsService, ILogger<QuestionService> logger, IConfiguration configuration)
     {
         _storage = storage;
         _rockRivalsService = rockRivalsService;
         _logger = logger;
+        _configuration = configuration;
+    }
+
+    private string GetCategoryImageUrl(string? imageFileName)
+    {
+        if (string.IsNullOrEmpty(imageFileName))
+            return string.Empty;
+        
+        var baseUrl = _configuration["Assets:BaseUrl"] ?? string.Empty;
+        var categoryPath = _configuration["Assets:CategoryPath"] ?? string.Empty;
+        
+        // Remove leading slash from imageFileName if present
+        var cleanImagePath = imageFileName.TrimStart('/');
+        
+        // Combine base URL, category path, and image file name
+        return $"{baseUrl.TrimEnd('/')}/{categoryPath.TrimStart('/').TrimEnd('/')}/{cleanImagePath}";
     }
 
     public async Task<List<Category>> GetAllCategoriesAsync()
@@ -27,12 +44,13 @@ public class QuestionService : IQuestionService
 
             foreach (DataRow row in categoriesData.Rows)
             {
+                var imageFileName = row["image"]?.ToString();
                 categories.Add(new Category
                 {
                     Id = Convert.ToInt32(row["id"]),
                     Name = row["title"]?.ToString() ?? "",
                     Description = row["description"]?.ToString() ?? "",
-                    Image = row["image"]?.ToString()
+                    Image = GetCategoryImageUrl(imageFileName)
                 });
             }
 
@@ -60,12 +78,13 @@ public class QuestionService : IQuestionService
             if (categoryData.Rows.Count > 0)
             {
                 var row = categoryData.Rows[0];
+                var imageFileName = row["image"]?.ToString();
                 return new Category
                 {
                     Id = Convert.ToInt32(row["id"]),
                     Name = row["title"]?.ToString() ?? "",
                     Description = row["description"]?.ToString() ?? "",
-                    Image = row["image"]?.ToString()
+                    Image = GetCategoryImageUrl(imageFileName)
                 };
             }
 

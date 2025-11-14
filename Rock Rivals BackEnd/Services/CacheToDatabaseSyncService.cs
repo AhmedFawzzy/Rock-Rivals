@@ -125,35 +125,63 @@ public class CacheToDatabaseSyncService : ICacheToDatabaseSyncService
         try
         {
             var gameRoom = _storage.GetGameRoom(gameCode);
-            if (gameRoom == null) return;
-
-            var gameData = await _rockRivalsService.GetGameByCodeAsync(gameCode);
-            if (gameData.Rows.Count == 0) return;
-
-            var gameId = Convert.ToInt32(gameData.Rows[0]["id"]);
-            var existingPlayers = await _rockRivalsService.GetPlayersByGameIdAsync(gameId);
-
-            int newPlayersCreated = 0;
-            foreach (var player in gameRoom.Players)
+            if (gameRoom == null)
             {
-                var existingPlayer = existingPlayers.AsEnumerable()
-                    .FirstOrDefault(p => p["player_id"]?.ToString() == player.Id);
-
-                if (existingPlayer == null)
-                {
-                    // Create new player only if it doesn't exist
-                    await _rockRivalsService.CreatePlayerAsync(gameId, player.Name, player.Id, player.IsCreator);
-                    newPlayersCreated++;
-                }
-                // Skip updating existing players to avoid redundant operations
+                _logger.LogWarning($"SyncPlayerDataAsync: Game room {gameCode} not found in storage");
+                return;
             }
 
-            _logger.LogInformation($"Synced {newPlayersCreated} new players for game {gameCode} (total players: {gameRoom.Players.Count})");
+            var gameData = await _rockRivalsService.GetGameByCodeAsync(gameCode);
+            if (gameData.Rows.Count == 0)
+            {
+                _logger.LogWarning($"SyncPlayerDataAsync: Game {gameCode} not found in database");
+                return;
+            }
+
+            var gameId = Convert.ToInt32(gameData.Rows[0]["id"]);
+            
+            // Get fresh list of existing players from database
+            // Note: GetPlayersByGameIdAsync already filters by game_id, so all returned players are for this game
+            var existingPlayers = await _rockRivalsService.GetPlayersByGameIdAsync(gameId);
+            var existingPlayerIds = existingPlayers.AsEnumerable()
+                .Select(p => p["player_id"]?.ToString())
+                .Where(id => !string.IsNullOrEmpty(id))
+                .ToHashSet();
+
+            int newPlayersCreated = 0;
+            int skippedPlayers = 0;
+            
+            foreach (var player in gameRoom.Players)
+            {
+                // Check if player already exists in database by both game_id and player_id
+                if (existingPlayerIds.Contains(player.Id))
+                {
+                    skippedPlayers++;
+                    _logger.LogDebug($"Player {player.Name} (ID: {player.Id}) already exists in database for game {gameCode}, skipping");
+                    continue;
+                }
+
+                // Create new player only if it doesn't exist
+                // CreatePlayerAsync now has its own duplicate check, but we check here too to avoid unnecessary calls
+                var dbPlayerId = await _rockRivalsService.CreatePlayerAsync(gameId, player.Name, player.Id, player.IsCreator, player.JoinOrder);
+                if (dbPlayerId > 0)
+                {
+                    newPlayersCreated++;
+                    // Add to our set to prevent duplicate creation in the same sync run
+                    existingPlayerIds.Add(player.Id);
+                }
+                else
+                {
+                    _logger.LogWarning($"Failed to create player {player.Name} (ID: {player.Id}) in database for game {gameCode}");
+                }
+            }
+
+            _logger.LogInformation($"Synced players for game {gameCode}: {newPlayersCreated} created, {skippedPlayers} skipped (total in memory: {gameRoom.Players.Count})");
             _storage.MarkPlayersSynced(gameCode);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error syncing player data for game {gameCode}");
+            _logger.LogError(ex, $"Error syncing player data for game {gameCode}: {ex.Message}");
         }
     }
 
@@ -460,17 +488,30 @@ public class CacheToDatabaseSyncService : ICacheToDatabaseSyncService
                 return;
             }
 
-            // Create the creator player
+            // Get existing players to avoid duplicates (in case game was partially created)
+            // Note: GetPlayersByGameIdAsync already filters by game_id, so all returned players are for this game
+            var existingPlayers = await _rockRivalsService.GetPlayersByGameIdAsync(gameId);
+            var existingPlayerIds = existingPlayers.AsEnumerable()
+                .Select(p => p["player_id"]?.ToString())
+                .Where(id => !string.IsNullOrEmpty(id))
+                .ToHashSet();
+
+            // Create the creator player (if not already exists)
             var creator = gameRoom.Players.FirstOrDefault(p => p.IsCreator);
-            if (creator != null)
+            if (creator != null && !existingPlayerIds.Contains(creator.Id))
             {
-                await _rockRivalsService.CreatePlayerAsync(gameId, creator.Name, creator.Id, true);
+                await _rockRivalsService.CreatePlayerAsync(gameId, creator.Name, creator.Id, true, creator.JoinOrder);
+                existingPlayerIds.Add(creator.Id);
             }
 
-            // Add other players
+            // Add other players (if not already exist)
             foreach (var player in gameRoom.Players.Where(p => !p.IsCreator))
             {
-                await _rockRivalsService.CreatePlayerAsync(gameId, player.Name, player.Id, false);
+                if (!existingPlayerIds.Contains(player.Id))
+                {
+                    await _rockRivalsService.CreatePlayerAsync(gameId, player.Name, player.Id, false, player.JoinOrder);
+                    existingPlayerIds.Add(player.Id);
+                }
             }
 
             // Add selected categories
@@ -483,7 +524,7 @@ public class CacheToDatabaseSyncService : ICacheToDatabaseSyncService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error creating game {gameRoom.Code} in database");
+            _logger.LogError(ex, $"Error creating game {gameRoom.Code} in database: {ex.Message}");
         }
     }
 

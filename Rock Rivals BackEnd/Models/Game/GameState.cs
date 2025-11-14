@@ -1,5 +1,3 @@
-using Rock_Rivals_BackEnd.Enums;
-
 namespace Rock_Rivals_BackEnd.Models.Game;
 
 public class GameState
@@ -8,7 +6,17 @@ public class GameState
     public DateTime TurnStartTime { get; set; } = DateTime.UtcNow;
     public bool QuestionInProgress { get; set; } = false;
     public List<string> PlayersAnswered { get; set; } = new();
-    public TurnPhase CurrentPhase { get; set; } = TurnPhase.SelectingQuestion;
+    
+    // Use database game state ID instead of enum
+    // ID 8: "Waiting for Question Selection" (SelectingQuestion)
+    // ID 10: "Waiting for Answer" (AnsweringQuestion)
+    // ID 13: "Showing Message" (ShowingResults)
+    public int? CurrentGameStateId { get; set; }
+    
+    // Keep TurnPhase for backward compatibility during transition (deprecated)
+    [Obsolete("Use CurrentGameStateId instead. This property is kept for backward compatibility.")]
+    public Enums.TurnPhase? CurrentPhase { get; set; }
+    
     public int? CurrentQuestionId { get; set; }
     public Dictionary<string, int> PlayerAnswers { get; set; } = new();
     public DateTime QuestionStartTime { get; set; }

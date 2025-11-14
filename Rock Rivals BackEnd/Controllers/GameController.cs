@@ -50,8 +50,8 @@ public class GameController : ControllerBase
                 return BadRequest(new { error = "Failed to create game" });
             }
 
-            // Create the creator player
-            var playerId = await _rockRivalsService.CreatePlayerAsync(gameId, request.CreatorName, creatorId, true);
+            // Create the creator player (join order 0 for creator)
+            var playerId = await _rockRivalsService.CreatePlayerAsync(gameId, request.CreatorName, creatorId, true, 0);
             
             if (playerId == 0)
             {
@@ -238,7 +238,7 @@ public class GameController : ControllerBase
             CurrentTurn = gameRoom.CurrentTurn,
             CreatedAt = gameRoom.CreatedAt,
             CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-            CurrentPhase = gameRoom.GameState.CurrentPhase,
+            CurrentPhase = gameRoom.GameState.CurrentPhase ?? Enums.TurnPhase.SelectingQuestion, // Default to SelectingQuestion if null
             MaxPlayers = gameRoom.MaxPlayers,
             IsPublic = gameRoom.IsPublic
         };
@@ -257,7 +257,7 @@ public class GameController : ControllerBase
             CurrentTurn = gameRoom.CurrentTurn,
             CreatedAt = gameRoom.CreatedAt,
             CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-            CurrentPhase = gameRoom.GameState.CurrentPhase,
+            CurrentPhase = gameRoom.GameState.CurrentPhase ?? Enums.TurnPhase.SelectingQuestion, // Default to SelectingQuestion if null
             MaxPlayers = gameRoom.MaxPlayers,
             IsPublic = gameRoom.IsPublic
         };

@@ -50,17 +50,29 @@ public class RockRivalsService : IRockRivalsService
         }
     }
 
-    public async Task<int> CreatePlayerAsync(int gameId, string playerName, string playerId, bool isCreator)
+    public async Task<int> CreatePlayerAsync(int gameId, string playerName, string playerId, bool isCreator, int joinOrder)
     {
         try
         {
+            // First check if player already exists to prevent duplicates
+            // Note: GetPlayersByGameIdAsync already filters by game_id, so we only need to check player_id
+            var existingPlayers = await GetPlayersByGameIdAsync(gameId);
+            var existingPlayer = existingPlayers.AsEnumerable()
+                .FirstOrDefault(p => p["player_id"]?.ToString() == playerId);
+            
+            if (existingPlayer != null)
+            {
+                _logger.LogWarning($"Player {playerName} (ID: {playerId}) already exists in game {gameId}, skipping creation");
+                return Convert.ToInt32(existingPlayer["id"]);
+            }
+
             var parameters = new Dictionary<string, object>
             {
                 { "@action", "insert-player" },
                 { "@game_id", gameId },
                 { "@player_id", playerId }, // Using the predefined player ID
-                { "@player_name", playerName },
-                { "@join_order", 1 }, // Will be set by the stored procedure
+                { "@player_name", "Player"+joinOrder },
+                { "@join_order", joinOrder+1 }, // Use the correct join order from memory (no +1)
                 { "@player_status", 1 }, // Active
                 { "@points", 0 },
                 { "@questions_answered", 0 },
@@ -72,14 +84,16 @@ public class RockRivalsService : IRockRivalsService
             
             if (result.Rows.Count > 0)
             {
-                return Convert.ToInt32(result.Rows[0]["id"]);
+                var createdId = Convert.ToInt32(result.Rows[0]["id"]);
+                _logger.LogInformation($"Created player {playerName} (ID: {playerId}) in game {gameId} with join order {joinOrder}, DB ID: {createdId}");
+                return createdId;
             }
             
             return 0;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating player using hub stored procedure");
+            _logger.LogError(ex, $"Error creating player {playerName} (ID: {playerId}) in game {gameId}: {ex.Message}");
             return 0;
         }
     }
@@ -1761,6 +1775,92 @@ public class RockRivalsService : IRockRivalsService
 
 
 
+
+    #endregion
+
+    #region Game States Operations
+
+    public async Task<DataTable> GetAllGameStatesAsync()
+    {
+        try
+        {
+            var query = "SELECT [id], [title], [description], [is_active] FROM [OnlineGame3_DB].[dbo].[Rock_Rivals_Game_States] ORDER BY [id]";
+            return await _databaseService.ExecuteQueryAsync(query);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting all game states");
+            return new DataTable();
+        }
+    }
+
+    public async Task<DataTable> GetGameStateByIdAsync(int id)
+    {
+        try
+        {
+            var query = "SELECT [id], [title], [description], [is_active] FROM [OnlineGame3_DB].[dbo].[Rock_Rivals_Game_States] WHERE [id] = @id";
+            var parameters = new Dictionary<string, object>
+            {
+                { "@id", id }
+            };
+            return await _databaseService.ExecuteQueryAsync(query, parameters);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting game state by id");
+            return new DataTable();
+        }
+    }
+
+    public async Task<DataTable> GetActiveGameStatesAsync()
+    {
+        try
+        {
+            var query = "SELECT [id], [title], [description], [is_active] FROM [OnlineGame3_DB].[dbo].[Rock_Rivals_Game_States] WHERE [is_active] = 1 ORDER BY [id]";
+            return await _databaseService.ExecuteQueryAsync(query);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting active game states");
+            return new DataTable();
+        }
+    }
+
+    #endregion
+
+    #region Timer Summary Operations
+
+    public async Task<DataTable> GetActiveTimerSummariesAsync()
+    {
+        try
+        {
+            var query = "SELECT [id], [state_id], [timer_type], [duration], [timeout_action], [is_active] FROM [OnlineGame3_DB].[dbo].[Rock_Rivals_Timer_Summary] WHERE [is_active] = 1 ORDER BY [state_id]";
+            return await _databaseService.ExecuteQueryAsync(query);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting active timer summaries");
+            return new DataTable();
+        }
+    }
+
+    public async Task<DataTable> GetTimerSummaryByStateIdAsync(int stateId)
+    {
+        try
+        {
+            var query = "SELECT [id], [state_id], [timer_type], [duration], [timeout_action], [is_active] FROM [OnlineGame3_DB].[dbo].[Rock_Rivals_Timer_Summary] WHERE [state_id] = @stateId AND [is_active] = 1";
+            var parameters = new Dictionary<string, object>
+            {
+                { "@stateId", stateId }
+            };
+            return await _databaseService.ExecuteQueryAsync(query, parameters);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error getting timer summary for state {stateId}");
+            return new DataTable();
+        }
+    }
 
     #endregion
 }

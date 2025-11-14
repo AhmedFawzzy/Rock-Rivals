@@ -12,24 +12,44 @@ public class GameStateService : IGameStateService
     private readonly IGameService _gameService;
     private readonly IPlayerService _playerService;
     private readonly IQuestionService _questionService;
-    private readonly ITimerService _timerService;
     private readonly IHubContext<GameHub> _hubContext;
     private readonly ILogger<GameStateService> _logger;
     private readonly ICacheToDatabaseSyncService? _syncService;
+    private readonly IGameStateMappingService _gameStateMapping;
+    private readonly ITimerMappingService _timerMapping;
+    private readonly IRockRivalsService _rockRivalsService;
+
+    // Timer durations from database
+    private int QuestionSelectionDuration => _timerMapping.GetQuestionSelectionDuration();
+    private int AnswerPhaseDuration => _timerMapping.GetAnswerPhaseDuration();
+    private int ReadingTimeDuration => _timerMapping.GetReadingTimeDuration();
+    private int UIFeedbackDelay => _timerMapping.GetUIFeedbackDelay();
+    private int QuestionEndDelay => _timerMapping.GetQuestionEndDelay();
 
     public GameStateService(InMemoryStorage storage, IGameService gameService, 
                            IPlayerService playerService, IQuestionService questionService,
-                           ITimerService timerService, IHubContext<GameHub> hubContext, 
-                           ILogger<GameStateService> logger, ICacheToDatabaseSyncService? syncService = null)
+                           IHubContext<GameHub> hubContext, 
+                           ILogger<GameStateService> logger, IGameStateMappingService gameStateMapping,
+                           ITimerMappingService timerMapping, IRockRivalsService rockRivalsService,
+                           ICacheToDatabaseSyncService? syncService = null)
     {
         _storage = storage;
         _gameService = gameService;
         _playerService = playerService;
         _questionService = questionService;
-        _timerService = timerService;
         _hubContext = hubContext;
         _logger = logger;
+        _gameStateMapping = gameStateMapping;
+        _timerMapping = timerMapping;
+        _rockRivalsService = rockRivalsService;
         _syncService = syncService;
+        
+        // Initialize game state mapping and timer mapping on startup
+        _ = Task.Run(async () => 
+        {
+            await _gameStateMapping.InitializeAsync();
+            await _timerMapping.InitializeAsync();
+        });
     }
 
     public async Task<bool> TransitionToPhase(string gameCode, TurnPhase newPhase)
@@ -40,7 +60,7 @@ public class GameStateService : IGameStateService
             return false;
         }
 
-        var oldPhase = gameRoom.GameState.CurrentPhase;
+        var oldPhase = gameRoom.GameState.CurrentPhase ?? TurnPhase.SelectingQuestion; // Default to SelectingQuestion if null
         gameRoom.GameState.CurrentPhase = newPhase;
         _storage.UpdateGameRoom(gameRoom);
 
@@ -60,8 +80,8 @@ public class GameStateService : IGameStateService
             return false;
         }
 
-        // Cancel any existing timers
-        await _timerService.CancelAllTimers(gameCode);
+        // Notify clients to cancel all timers
+        await _hubContext.Clients.Group(gameCode).SendAsync("AllTimersCancelled");
 
         // Get the current player (should be the creator)
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
@@ -70,24 +90,30 @@ public class GameStateService : IGameStateService
             return false;
         }
 
-        // Transition to question selection phase
-        gameRoom.GameState.CurrentPhase = TurnPhase.SelectingQuestion;
+        // Transition to question selection phase using database state ID
+        var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+        gameRoom.GameState.CurrentGameStateId = selectingQuestionStateId;
+        gameRoom.GameState.CurrentPhase = TurnPhase.SelectingQuestion; // Keep for backward compatibility
         gameRoom.GameState.CurrentQuestionId = null;
         gameRoom.GameState.PlayersAnswered.Clear();
         gameRoom.GameState.PlayerAnswers.Clear();
+        gameRoom.GameState.TurnStartTime = DateTime.UtcNow; // Track when question selection started
         _storage.UpdateGameRoom(gameRoom);
+        
+        // Update database state
+        _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, selectingQuestionStateId));
 
-        // Notify all players about the first turn
+        // Notify all players about the first turn with duration (client handles countdown and timeout)
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = currentPlayer.Id,
-            TimeLimit = 60,
+            TimeLimit = QuestionSelectionDuration,
+            Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
             PlayerContinues = false
         });
 
-        // Start question selection timer
-        await _timerService.StartQuestionSelectionTimer(gameCode, currentPlayer.Id, 60);
+        // Client will handle timeout and call NotifyPlayerTimeout when timer expires
 
         _logger.LogInformation($"Started first turn for player {currentPlayer.Name} (Creator: {currentPlayer.IsCreator}) in game {gameCode}");
         return true;
@@ -108,8 +134,8 @@ public class GameStateService : IGameStateService
             return false; // Game end event already sent
         }
 
-        // Cancel any existing timers
-        await _timerService.CancelAllTimers(gameCode);
+        // Notify clients to cancel all timers
+        await _hubContext.Clients.Group(gameCode).SendAsync("AllTimersCancelled");
 
         // Advance to next player
         await _gameService.AdvanceTurnAsync(gameCode);
@@ -121,24 +147,30 @@ public class GameStateService : IGameStateService
             return false;
         }
 
-        // Transition to question selection phase
-        updatedGameRoom!.GameState.CurrentPhase = TurnPhase.SelectingQuestion;
+        // Transition to question selection phase using database state ID
+        var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+        updatedGameRoom!.GameState.CurrentGameStateId = selectingQuestionStateId;
+        updatedGameRoom.GameState.CurrentPhase = TurnPhase.SelectingQuestion; // Keep for backward compatibility
         updatedGameRoom.GameState.CurrentQuestionId = null;
         updatedGameRoom.GameState.PlayersAnswered.Clear();
         updatedGameRoom.GameState.PlayerAnswers.Clear();
+        updatedGameRoom.GameState.TurnStartTime = DateTime.UtcNow; // Track when question selection started
         _storage.UpdateGameRoom(updatedGameRoom);
+        
+        // Update database state
+        _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, selectingQuestionStateId));
 
-        // Notify all players about the new turn
+        // Notify all players about the new turn with duration (client handles countdown and timeout)
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = currentPlayer.Id,
-            TimeLimit = 60,
+            TimeLimit = QuestionSelectionDuration,
+            Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
             PlayerContinues = false
         });
 
-        // Start question selection timer
-        await _timerService.StartQuestionSelectionTimer(gameCode, currentPlayer.Id, 60);
+        // Client will handle timeout and call NotifyPlayerTimeout when timer expires
 
         _logger.LogInformation($"Started new turn for player {currentPlayer.Name} in game {gameCode}");
         return true;
@@ -165,29 +197,35 @@ public class GameStateService : IGameStateService
             return false; // Game end event already sent
         }
 
-        // Cancel any existing timers
-        await _timerService.CancelAllTimers(gameCode);
+        // Notify clients to cancel all timers
+        await _hubContext.Clients.Group(gameCode).SendAsync("AllTimersCancelled");
 
-        // Reset game state for new question
-        gameRoom.GameState.CurrentPhase = TurnPhase.SelectingQuestion;
+        // Reset game state for new question using database state ID
+        var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+        gameRoom.GameState.CurrentGameStateId = selectingQuestionStateId;
+        gameRoom.GameState.CurrentPhase = TurnPhase.SelectingQuestion; // Keep for backward compatibility
         gameRoom.GameState.CurrentQuestionId = null;
         gameRoom.GameState.PlayersAnswered.Clear();
         gameRoom.GameState.PlayerAnswers.Clear();
         gameRoom.GameState.CurrentPlayerId = playerId; // Keep same player
+        gameRoom.GameState.TurnStartTime = DateTime.UtcNow; // Track when question selection started
         _storage.UpdateGameRoom(gameRoom);
+        
+        // Update database state
+        _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, selectingQuestionStateId));
 
-        // Notify all players that the same player continues
+        // Notify all players that the same player continues with duration (client handles countdown and timeout)
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = playerId,
-            TimeLimit = 60,
+            TimeLimit = QuestionSelectionDuration,
+            Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
             PlayerContinues = true,
             ContinuingPlayerName = player.Name
         });
 
-        // Start question selection timer
-        await _timerService.StartQuestionSelectionTimer(gameCode, playerId, 60);
+        // Client will handle timeout and call NotifyPlayerTimeout when timer expires
 
         _logger.LogInformation($"Player {player.Name} continues their turn in game {gameCode}");
         return true;
@@ -196,7 +234,8 @@ public class GameStateService : IGameStateService
     public async Task<bool> StartAnsweringPhase(string gameCode, int questionId)
     {
         var gameRoom = _storage.GetGameRoom(gameCode);
-        if (gameRoom == null || gameRoom.GameState.CurrentPhase != TurnPhase.SelectingQuestion)
+        var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+        if (gameRoom == null || gameRoom.GameState.CurrentGameStateId != selectingQuestionStateId)
         {
             return false;
         }
@@ -207,8 +246,12 @@ public class GameStateService : IGameStateService
             return false;
         }
 
-        // Cancel question selection timer
-        await _timerService.CancelTimer(gameCode, gameRoom.GameState.CurrentPlayerId, TimerType.QuestionSelection);
+        // Notify clients to cancel question selection timer
+        await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
+        {
+            Type = "QuestionSelection",
+            PlayerId = gameRoom.GameState.CurrentPlayerId
+        });
 
         // Mark question as used
         _questionService.MarkQuestionAsUsed(questionId, gameCode);
@@ -219,10 +262,16 @@ public class GameStateService : IGameStateService
             _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "question_used"));
         }
 
-        // Update game state
-        gameRoom.GameState.CurrentPhase = TurnPhase.AnsweringQuestion;
+        // Update game state using database state ID
+        // First set to "Question Selected" (ID 9), then immediately to "Waiting for Answer" (ID 10)
+        var questionSelectedStateId = _gameStateMapping.GetQuestionSelectedStateId();
+        gameRoom.GameState.CurrentGameStateId = questionSelectedStateId; // Question selected
+        gameRoom.GameState.CurrentPhase = TurnPhase.AnsweringQuestion; // Keep for backward compatibility
         gameRoom.GameState.CurrentQuestionId = questionId;
         gameRoom.GameState.QuestionStartTime = DateTime.UtcNow;
+        
+        // Update database state
+        _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, questionSelectedStateId));
         gameRoom.GameState.PlayersAnswered.Clear();
         gameRoom.GameState.PlayerAnswers.Clear();
         _storage.UpdateGameRoom(gameRoom);
@@ -239,10 +288,29 @@ public class GameStateService : IGameStateService
             IsUsed = true // Question is being used now
         };
 
-        await _hubContext.Clients.Group(gameCode).SendAsync("QuestionSelected", questionForClients);
+        // Transition to "Waiting for Answer" state (ID 10) when question is ready for answering
+        var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
+        gameRoom.GameState.CurrentGameStateId = answeringQuestionStateId;
+        _storage.UpdateGameRoom(gameRoom);
+        
+        // Update database state
+        _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, answeringQuestionStateId));
 
-        // Start answer timer for the question selector (first to answer)
-        await _timerService.StartAnswerTimer(gameCode, gameRoom.GameState.CurrentPlayerId, 15);
+        // Send question with duration for client timer
+        await _hubContext.Clients.Group(gameCode).SendAsync("QuestionSelected", new
+        {
+            questionForClients.Id,
+            questionForClients.CategoryId,
+            questionForClients.Question,
+            questionForClients.Answers,
+            questionForClients.CorrectAnswerIndex,
+            questionForClients.Points,
+            questionForClients.IsUsed,
+            Duration = AnswerPhaseDuration, // Duration in seconds for first player to answer
+            CurrentPlayerId = gameRoom.GameState.CurrentPlayerId
+        });
+
+        // Client will handle timeout and call NotifyPlayerTimeout when timer expires
 
         _logger.LogInformation($"Started answering phase for question {questionId} in game {gameCode}");
         return true;
@@ -268,8 +336,19 @@ public class GameStateService : IGameStateService
             return false;
         }
 
-        // Cancel the current player's timer
-        await _timerService.CancelTimer(gameCode, playerId, TimerType.Answer);
+        // Notify clients to cancel answer timer
+        await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
+        {
+            Type = "Answer",
+            PlayerId = playerId
+        });
+
+        // Update state to "Answer Submitted" (ID 11)
+        var answerSubmittedStateId = _gameStateMapping.GetAnswerSubmittedStateId();
+        gameRoom.GameState.CurrentGameStateId = answerSubmittedStateId;
+        
+        // Update database state
+        _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, answerSubmittedStateId));
 
         // Record the answer
         gameRoom.GameState.PlayersAnswered.Add(playerId);
@@ -317,6 +396,14 @@ public class GameStateService : IGameStateService
             NextPlayerName = nextPlayer?.Name
         });
 
+        // Update state to "Evaluating Answer" (ID 12)
+        var evaluatingAnswerStateId = _gameStateMapping.GetEvaluatingAnswerStateId();
+        gameRoom.GameState.CurrentGameStateId = evaluatingAnswerStateId;
+        _storage.UpdateGameRoom(gameRoom);
+        
+        // Update database state
+        _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, evaluatingAnswerStateId));
+
         // If correct answer, immediately show the correct answer to all players
         if (isCorrect)
         {
@@ -330,8 +417,16 @@ public class GameStateService : IGameStateService
             });
         }
 
+        // Update state to "Showing Message" (ID 13) before delay
+        var showingMessageStateId = _gameStateMapping.GetShowingMessageStateId();
+        gameRoom.GameState.CurrentGameStateId = showingMessageStateId;
+        _storage.UpdateGameRoom(gameRoom);
+        
+        // Update database state
+        _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, showingMessageStateId));
+
         // Wait a moment for UI feedback
-        await Task.Delay(2000);
+        await Task.Delay(UIFeedbackDelay * 1000);
 
         if (isCorrect)
         {
@@ -408,12 +503,62 @@ public class GameStateService : IGameStateService
         });
 
         // Wait a moment for UI feedback (same as incorrect answers)
-        await Task.Delay(2000);
+        await Task.Delay(UIFeedbackDelay * 1000);
+
+        _logger.LogInformation($"Moving to next player or ending question after timeout for player {playerId} in game {gameCode}");
 
         // Move to next player or end question (same logic as incorrect answers)
         await MoveToNextPlayerOrEndQuestion(gameCode);
 
+        _logger.LogInformation($"Completed timeout handling for player {playerId} in game {gameCode}");
+
         return true;
+    }
+
+    public async Task<bool> HandleQuestionSelectionTimeout(string gameCode, string playerId)
+    {
+        var gameRoom = _storage.GetGameRoom(gameCode);
+        if (gameRoom == null)
+        {
+            return false;
+        }
+
+        // Verify this is still the current player's turn
+        if (gameRoom.GameState.CurrentPlayerId != playerId)
+        {
+            _logger.LogInformation($"Question selection timeout for player {playerId} but turn has already changed");
+            return false;
+        }
+
+        // Check if player has already selected a question
+        if (gameRoom.GameState.CurrentQuestionId.HasValue)
+        {
+            _logger.LogInformation($"Question selection timeout for player {playerId} but question already selected");
+            return false;
+        }
+
+        _logger.LogInformation($"Handling question selection timeout for player {playerId} in game {gameCode}");
+
+        // Notify all players about the timeout
+        await _hubContext.Clients.Group(gameCode).SendAsync("PlayerTimedOut", new
+        {
+            PlayerId = playerId,
+            Type = "QuestionSelection",
+            Message = $"Player timed out during question selection"
+        });
+
+        // Advance to next player
+        var success = await StartNewTurn(gameCode);
+        if (success)
+        {
+            _logger.LogInformation($"Successfully advanced to next turn after question selection timeout in game {gameCode}");
+        }
+        else
+        {
+            _logger.LogWarning($"Failed to advance to next turn after question selection timeout in game {gameCode}");
+        }
+
+        return success;
     }
 
     private Models.Game.Player? GetNextAvailablePlayerToAnswer(Models.Game.GameRoom gameRoom, string currentPlayerId)
@@ -461,8 +606,8 @@ public class GameStateService : IGameStateService
             return false;
         }
 
-        // Cancel all active timers
-        await _timerService.CancelAllTimers(gameCode);
+        // Notify clients to cancel all timers
+        await _hubContext.Clients.Group(gameCode).SendAsync("AllTimersCancelled");
 
         // Show results
         var results = new
@@ -504,7 +649,7 @@ public class GameStateService : IGameStateService
         });
 
         // Wait for results to be displayed
-        await Task.Delay(4000);
+        await Task.Delay(QuestionEndDelay * 1000);
 
         if (playerContinues && !string.IsNullOrEmpty(continuingPlayerId))
         {
@@ -536,18 +681,30 @@ public class GameStateService : IGameStateService
 
         _logger.LogInformation($"Handling disconnection of player {player.Name} in game {gameCode}");
 
-        // Cancel any timers for this player
-        await _timerService.CancelTimer(gameCode, playerId, TimerType.QuestionSelection);
-        await _timerService.CancelTimer(gameCode, playerId, TimerType.Answer);
+        // Notify clients to cancel any timers for this player
+        await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
+        {
+            Type = "QuestionSelection",
+            PlayerId = playerId
+        });
+        await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
+        {
+            Type = "Answer",
+            PlayerId = playerId
+        });
 
         // Handle based on current game phase before removing player
-        if (gameRoom.GameState.CurrentPhase == TurnPhase.SelectingQuestion && 
+        var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+        var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
+        
+        if (gameRoom.GameState.CurrentGameStateId == selectingQuestionStateId && 
             gameRoom.GameState.CurrentPlayerId == playerId)
         {
             // Player was selecting a question, move to next player
             await StartNewTurn(gameCode);
         }
-        else if (gameRoom.GameState.CurrentPhase == TurnPhase.AnsweringQuestion)
+        else if (gameRoom.GameState.CurrentGameStateId == answeringQuestionStateId || 
+                 gameRoom.GameState.CurrentGameStateId == _gameStateMapping.GetQuestionSelectedStateId())
         {
             // Player was answering or waiting to answer
             if (!gameRoom.GameState.PlayersAnswered.Contains(playerId))
@@ -676,18 +833,46 @@ public class GameStateService : IGameStateService
             var nextPlayer = GetNextPlayerToAnswer(gameRoom);
             if (nextPlayer != null)
             {
-                // Notify that it's the next player's turn
+                _logger.LogInformation($"Moving to next player {nextPlayer.Name} (ID: {nextPlayer.Id}) in game {gameCode}");
+                
+                // Ensure we're still in the answering phase state
+                var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
+                gameRoom.GameState.CurrentGameStateId = answeringQuestionStateId;
+                gameRoom.GameState.CurrentPhase = TurnPhase.AnsweringQuestion; // Keep for backward compatibility
+                
+                // Update database state
+                _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, answeringQuestionStateId));
+                
+                // Update QuestionStartTime to track when this player's answer turn starts
+                gameRoom.GameState.QuestionStartTime = DateTime.UtcNow;
+                gameRoom.GameState.CurrentPlayerId = nextPlayer.Id;
+                _storage.UpdateGameRoom(gameRoom);
+
+                _logger.LogInformation($"Updated game state - CurrentPlayerId: {nextPlayer.Id}, CurrentGameStateId: {gameRoom.GameState.CurrentGameStateId}");
+
+                // Notify that it's the next player's turn with duration (client handles countdown)
                 await _hubContext.Clients.Group(gameCode).SendAsync("NextPlayerTurn", new
                 {
                     PlayerId = nextPlayer.Id,
                     PlayerName = nextPlayer.Name,
-                    TimeLimit = 15
+                    TimeLimit = AnswerPhaseDuration,
+                    Duration = AnswerPhaseDuration // Duration in seconds for client timer
                 });
+                
+                _logger.LogInformation($"Sent NextPlayerTurn event for player {nextPlayer.Name} in game {gameCode}");
 
-                // Give the next player 5 seconds to read the question before starting the timer
-                await Task.Delay(5000);
+                // Give the next player time to read the question before starting the timer
+                await Task.Delay(ReadingTimeDuration * 1000);
 
-                await _timerService.StartAnswerTimer(gameCode, nextPlayer.Id, 15);
+                // Update QuestionStartTime after reading time (when timer actually starts)
+                gameRoom = _storage.GetGameRoom(gameCode);
+                if (gameRoom != null && gameRoom.GameState.CurrentPlayerId == nextPlayer.Id)
+                {
+                    gameRoom.GameState.QuestionStartTime = DateTime.UtcNow;
+                    _storage.UpdateGameRoom(gameRoom);
+                }
+
+                // Client will handle timeout and call NotifyPlayerTimeout when timer expires
             }
             else
             {
@@ -704,17 +889,27 @@ public class GameStateService : IGameStateService
             .OrderBy(p => p.JoinOrder)
             .ToList();
 
+        if (activePlayers.Count == 0)
+        {
+            _logger.LogWarning($"GetNextPlayerToAnswer: No active players in game {gameRoom.Code}");
+            return null;
+        }
+
         var lastAnsweredPlayer = gameRoom.GameState.PlayersAnswered.LastOrDefault();
         if (lastAnsweredPlayer == null)
         {
+            _logger.LogWarning($"GetNextPlayerToAnswer: No players have answered yet in game {gameRoom.Code}");
             return null;
         }
 
         var lastAnsweredIndex = activePlayers.FindIndex(p => p.Id == lastAnsweredPlayer);
         if (lastAnsweredIndex == -1)
         {
+            _logger.LogWarning($"GetNextPlayerToAnswer: Last answered player {lastAnsweredPlayer} not found in active players in game {gameRoom.Code}");
             return null;
         }
+
+        _logger.LogInformation($"GetNextPlayerToAnswer: Last answered player index: {lastAnsweredIndex}, Total active players: {activePlayers.Count}, Players answered: {gameRoom.GameState.PlayersAnswered.Count}");
 
         // Find next player who hasn't answered yet
         for (int i = 1; i <= activePlayers.Count; i++)
@@ -724,10 +919,12 @@ public class GameStateService : IGameStateService
             
             if (!gameRoom.GameState.PlayersAnswered.Contains(nextPlayer.Id))
             {
+                _logger.LogInformation($"GetNextPlayerToAnswer: Found next player {nextPlayer.Name} (ID: {nextPlayer.Id}) at index {nextIndex}");
                 return nextPlayer;
             }
         }
 
+        _logger.LogWarning($"GetNextPlayerToAnswer: No available next player found in game {gameRoom.Code}. All players have answered.");
         return null; // All players have answered
     }
 
@@ -780,8 +977,8 @@ public class GameStateService : IGameStateService
 
         _logger.LogInformation($"Game {gameCode} ending - all questions used up");
 
-        // Cancel all active timers
-        await _timerService.CancelAllTimers(gameCode);
+        // Notify clients to cancel all timers
+        await _hubContext.Clients.Group(gameCode).SendAsync("AllTimersCancelled");
 
         // Update game status to ended
         gameRoom.Status = GameStatus.Ended;
@@ -843,13 +1040,16 @@ public class GameStateService : IGameStateService
 
     private bool CanTransitionTo(Models.Game.GameRoom gameRoom, TurnPhase newPhase)
     {
-        var currentPhase = gameRoom.GameState.CurrentPhase;
+        var currentStateId = gameRoom.GameState.CurrentGameStateId;
+        var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+        var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
+        var questionSelectedStateId = _gameStateMapping.GetQuestionSelectedStateId();
 
-        // Define valid transitions
-        return (currentPhase, newPhase) switch
+        // Define valid transitions using database state IDs
+        return (currentStateId, newPhase) switch
         {
-            (TurnPhase.SelectingQuestion, TurnPhase.AnsweringQuestion) => true,
-            (TurnPhase.AnsweringQuestion, TurnPhase.SelectingQuestion) => true,
+            (var id, TurnPhase.AnsweringQuestion) when id == selectingQuestionStateId => true,
+            (var id, TurnPhase.SelectingQuestion) when id == answeringQuestionStateId || id == questionSelectedStateId => true,
             _ => false
         };
     }
@@ -944,7 +1144,7 @@ public class GameStateService : IGameStateService
             CurrentTurn = gameRoom.CurrentTurn,
             CreatedAt = gameRoom.CreatedAt,
             CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-            CurrentPhase = gameRoom.GameState.CurrentPhase,
+            CurrentPhase = gameRoom.GameState.CurrentPhase ?? TurnPhase.SelectingQuestion, // Default to SelectingQuestion if null
             MaxPlayers = gameRoom.MaxPlayers,
             IsPublic = gameRoom.IsPublic
         };
@@ -982,5 +1182,44 @@ public class GameStateService : IGameStateService
         }
         
         return categoriesWithQuestions;
+    }
+
+    /// <summary>
+    /// Updates the game state in the database after updating it in memory.
+    /// This ensures the database stays in sync with the in-memory game state.
+    /// </summary>
+    private async Task UpdateGameStateInDatabaseAsync(string gameCode, int newStateId)
+    {
+        try
+        {
+            // Get the database game ID from the game code
+            var gameData = await _rockRivalsService.GetGameByCodeAsync(gameCode);
+            
+            if (gameData != null && gameData.Rows.Count > 0)
+            {
+                var gameId = Convert.ToInt32(gameData.Rows[0]["id"]);
+                
+                // Update the database state
+                var success = await _rockRivalsService.UpdateGameStatusAsync(gameId, newStateId);
+                
+                if (success)
+                {
+                    _logger.LogInformation($"Updated game {gameCode} (DB ID: {gameId}) state to {newStateId} in database");
+                }
+                else
+                {
+                    _logger.LogWarning($"Failed to update game {gameCode} (DB ID: {gameId}) state to {newStateId} in database");
+                }
+            }
+            else
+            {
+                _logger.LogWarning($"Game {gameCode} not found in database, skipping state update");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error updating game state in database for game {gameCode}: {ex.Message}");
+            // Don't throw - we don't want to break the game flow if DB update fails
+        }
     }
 }
