@@ -598,6 +598,7 @@ public class AuthService : IAuthService
                     AppleId = appleUserId,
                     EmailConfirmed = emailVerified,
                     EntryDate = DateTime.UtcNow,
+                    RoleName = "Registered",
                     IsApproved = true,
                     IsDataCompleted = false,
                     CountryId = 222,
