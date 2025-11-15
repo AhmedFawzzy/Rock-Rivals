@@ -603,7 +603,8 @@ public class GameHub : Hub
                 {
                     GameRoom = gameRoomDto,
                     CurrentPlayer = currentPlayer,
-                    CategoriesWithQuestions = categoriesWithQuestions
+                    CategoriesWithQuestions = categoriesWithQuestions,
+                    PausedDuration = ReadingTimeDuration
                 });
 
                 // Use the new game state service to start the first turn (creator starts)
