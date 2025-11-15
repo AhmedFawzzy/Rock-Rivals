@@ -107,6 +107,7 @@ public class GameStateService : IGameStateService
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = currentPlayer.Id,
+            CurrentPlayerName = currentPlayer.Name,
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
@@ -164,6 +165,7 @@ public class GameStateService : IGameStateService
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = currentPlayer.Id,
+            CurrentPlayerName = currentPlayer.Name,
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
@@ -218,6 +220,7 @@ public class GameStateService : IGameStateService
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = playerId,
+            CurrentPlayerName = player.Name,
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",

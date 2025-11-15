@@ -422,10 +422,14 @@ public class GameHub : Hub
             {
                 _logger.LogInformation($"Sending current turn state to rejoining player {newPlayer.Name}");
                 
+                // Get the current player for the turn
+                var turnPlayer = gameRoom.Players.FirstOrDefault(p => p.Id == gameRoom.GameState.CurrentPlayerId);
+                
                 // Send current turn information with duration (client handles countdown)
                 await Clients.Caller.SendAsync("TurnStarted", new
                 {
                     CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
+                    CurrentPlayerName = turnPlayer?.Name ?? "",
                     TimeLimit = QuestionSelectionDuration,
                     Duration = QuestionSelectionDuration, // Duration in seconds for client timer
                     Phase = gameRoom.GameState.CurrentPhase.ToString(),
@@ -799,6 +803,7 @@ public class GameHub : Hub
         await Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = player.Id,
+            CurrentPlayerName = player.Name,
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
@@ -854,6 +859,7 @@ public class GameHub : Hub
         await Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
             CurrentPlayerId = currentPlayer?.Id,
+            CurrentPlayerName = currentPlayer?.Name ?? "",
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
             Phase = "SelectingQuestion",
