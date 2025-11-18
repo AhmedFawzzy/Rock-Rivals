@@ -6,7 +6,7 @@ public class StartupSyncService : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<StartupSyncService> _logger;
-    private readonly TimeSpan _syncInterval = TimeSpan.FromSeconds(3); // Sync every 5 minutes
+    private readonly TimeSpan _syncInterval = TimeSpan.FromMinutes(5); // Sync every 5 minutes
 
     public StartupSyncService(IServiceProvider serviceProvider, ILogger<StartupSyncService> logger)
     {
