@@ -69,6 +69,14 @@ public class AuthService
             if (response.IsSuccessStatusCode)
             {
                 var responseContent = await response.Content.ReadAsStringAsync();
+                
+                // Check if response is HTML (ngrok warning page) instead of JSON
+                if (IsHtmlResponse(responseContent))
+                {
+                    _logger.LogWarning("Received HTML response instead of JSON during login - ngrok warning page detected");
+                    return null;
+                }
+                
                 var authResponse = JsonSerializer.Deserialize<AuthResponse>(responseContent, new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
@@ -106,6 +114,14 @@ public class AuthService
             if (response.IsSuccessStatusCode)
             {
                 var responseContent = await response.Content.ReadAsStringAsync();
+                
+                // Check if response is HTML (ngrok warning page) instead of JSON
+                if (IsHtmlResponse(responseContent))
+                {
+                    _logger.LogWarning("Received HTML response instead of JSON during login - ngrok warning page detected");
+                    return null;
+                }
+                
                 var authResponse = JsonSerializer.Deserialize<AuthResponse>(responseContent, new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
@@ -165,6 +181,13 @@ public class AuthService
                 var responseContent = await response.Content.ReadAsStringAsync();
                 _logger.LogInformation("Google login response: {Content}", responseContent);
                 
+                // Check if response is HTML (ngrok warning page) instead of JSON
+                if (IsHtmlResponse(responseContent))
+                {
+                    _logger.LogWarning("Received HTML response instead of JSON during Google login - ngrok warning page detected");
+                    return null;
+                }
+                
                 // Parse the response manually since it doesn't match AuthResponse structure
                 using var document = JsonDocument.Parse(responseContent);
                 var root = document.RootElement;
@@ -201,6 +224,17 @@ public class AuthService
         return null;
     }
 
+    // Helper method to check if response content is HTML (ngrok warning page)
+    private bool IsHtmlResponse(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return false;
+            
+        var trimmed = content.TrimStart();
+        return trimmed.StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.StartsWith("<html", StringComparison.OrdinalIgnoreCase);
+    }
+
     public async Task<UserInfo?> GetCurrentUserAsync()
     {
         try
@@ -210,12 +244,24 @@ public class AuthService
             if (response.IsSuccessStatusCode)
             {
                 var responseContent = await response.Content.ReadAsStringAsync();
+                
+                // Check if response is HTML (ngrok warning page) instead of JSON
+                if (IsHtmlResponse(responseContent))
+                {
+                    _logger.LogWarning("Received HTML response instead of JSON - ngrok warning page detected");
+                    return null;
+                }
+                
                 var user = JsonSerializer.Deserialize<UserInfo>(responseContent, new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
                 });
                 return user;
             }
+        }
+        catch (JsonException jsonEx)
+        {
+            _logger.LogError(jsonEx, "Error deserializing user info - response may be HTML instead of JSON");
         }
         catch (Exception ex)
         {

@@ -9,7 +9,13 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 // Configure HTTP client for API calls
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri("https://api.rockrivals.app/") });
+builder.Services.AddScoped(sp =>
+{
+    var client = new HttpClient { BaseAddress = new Uri("https://4fb4599d5e72.ngrok-free.app/") };
+    // Add ngrok bypass header to skip the warning page
+    client.DefaultRequestHeaders.Add("ngrok-skip-browser-warning", "true");
+    return client;
+});
 
 // Register authentication services
 builder.Services.AddScoped<ILocalStorageService, LocalStorageService>();
