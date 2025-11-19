@@ -167,15 +167,36 @@ public class GameHubService : IAsyncDisposable
                 if (player != null)
                 {
                     Console.WriteLine($"PlayerJoined event received: {player.Name} (ID: {player.Id})");
+                    
+                    // Check if this is the current player rejoining (CurrentGameRoom is null but we have CurrentPlayer)
+                    bool isReconnectingPlayer = CurrentPlayer != null && CurrentPlayer.Id == player.Id;
+                    
                     if (CurrentGameRoom != null)
                     {
-                        CurrentGameRoom.Players.Add(player);
-                        Console.WriteLine($"Added player to CurrentGameRoom. Total players: {CurrentGameRoom.Players.Count}");
+                        // Only add if player doesn't already exist (avoid duplicates)
+                        if (!CurrentGameRoom.Players.Any(p => p.Id == player.Id))
+                        {
+                            CurrentGameRoom.Players.Add(player);
+                            Console.WriteLine($"Added player to CurrentGameRoom. Total players: {CurrentGameRoom.Players.Count}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"Player {player.Name} already exists in CurrentGameRoom, skipping add");
+                        }
+                    }
+                    else if (isReconnectingPlayer)
+                    {
+                        // This is the reconnecting player - GameJoined event will set up the full game room
+                        Console.WriteLine($"PlayerJoined: Reconnecting player {player.Name} - waiting for GameJoined event to restore full game state");
                     }
                     else
                     {
-                        Console.WriteLine("CurrentGameRoom is null, cannot add player");
+                        // CurrentGameRoom is null and this is not the current player
+                        // This shouldn't happen normally, but log it
+                        Console.WriteLine($"PlayerJoined: CurrentGameRoom is null and player {player.Name} is not the current player");
                     }
+                    
+                    // Always invoke the event so UI can update
                     PlayerJoined?.Invoke(player);
                 }
                 else
@@ -250,8 +271,24 @@ public class GameHubService : IAsyncDisposable
                     {
                         Console.WriteLine($"GameJoined: Active question included");
                     }
+                    
+                    // Update current player and game room
+                    // Note: When reconnecting, the player ID may be different (new player created)
+                    // but the game room should have the full current state
+                    var wasReconnecting = CurrentPlayer != null && CurrentGameRoom != null && 
+                                         CurrentGameRoom.Code == gameData.GameRoom.Code &&
+                                         CurrentPlayer.Id != gameData.Player.Id;
+                    
+                    if (wasReconnecting && CurrentPlayer != null)
+                    {
+                        Console.WriteLine($"GameJoined: Player reconnected - old ID: {CurrentPlayer.Id}, new ID: {gameData.Player.Id}");
+                    }
+                    
                     CurrentPlayer = gameData.Player;
                     CurrentGameRoom = gameData.GameRoom;
+                    
+                    Console.WriteLine($"GameJoined: Game state restored - Player: {CurrentPlayer.Name}, GameCode: {CurrentGameRoom.Code}, Players: {CurrentGameRoom.Players.Count}");
+                    
                     GameJoined?.Invoke(gameData.Player);
                 }
                 else
