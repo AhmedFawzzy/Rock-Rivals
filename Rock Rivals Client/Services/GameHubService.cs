@@ -16,7 +16,7 @@ namespace Rock_Rivals_Client.Services;
 public class GameHubService : IAsyncDisposable
 {
     private HubConnection? _hubConnection;
-    private readonly string _hubUrl = "http://localhost:5157/gamehub"; // Backend URL
+    private readonly string _hubUrl = "https://api.rockrivals.app/gamehub"; // Backend URL
     private readonly IJSRuntime _jsRuntime;
     private readonly AuthService _authService;
     private bool _isReconnecting = false;
@@ -53,6 +53,9 @@ public class GameHubService : IAsyncDisposable
     public event Action<List<Question>>? CategoryQuestionsLoaded;
     public event Action<object>? GameEnded;
     public event Action<object>? GameCancelled;
+    
+    // Game state restoration event - fires when a player reconnects and receives full game state
+    public event Action<object>? GameStateRestored;
     
     // Auto-start timer event - fires when timer countdown updates (for UI display)
     public event Action<int>? AutoStartTimerUpdated; // Remaining seconds
@@ -562,6 +565,24 @@ public class GameHubService : IAsyncDisposable
             catch (Exception ex)
             {
                 Console.WriteLine($"Error processing GameCancelled data: {ex.Message}");
+            }
+        });
+
+        // Game state restoration event - received when a player reconnects to an in-progress game
+        _hubConnection.On<object>("GameStateRestored", (data) =>
+        {
+            var json = JsonSerializer.Serialize(data);
+            Console.WriteLine($"GameStateRestored raw data: {json}");
+            
+            try
+            {
+                Console.WriteLine("GameHubService: Game state restored for reconnecting player");
+                GameStateRestored?.Invoke(data);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error processing GameStateRestored data: {ex.Message}");
+                Console.WriteLine($"Raw data: {json}");
             }
         });
 

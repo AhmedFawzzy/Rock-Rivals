@@ -746,6 +746,11 @@ public class GameStateService : IGameStateService
             _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "player_left"));
         }
 
+        // IMPORTANT: Send PlayerDisconnected event BEFORE checking if game should be removed
+        // This ensures all clients are notified even if the game is removed
+        await _hubContext.Clients.Group(gameCode).SendAsync("PlayerDisconnected", player);
+        _logger.LogInformation($"Sent PlayerDisconnected event for player {player.Name} in game {gameCode}");
+
         // Check if this was the creator disconnecting
         bool wasCreator = gameRoom.CreatorId == playerId;
         
@@ -767,6 +772,7 @@ public class GameStateService : IGameStateService
                 gameRoom.GracePeriodEndTime = null; // Clear any grace period
                 _storage.UpdateGameRoom(gameRoom);
                 _logger.LogInformation($"Static game {gameCode} has no players but remains available for joining");
+                // Note: PlayerDisconnected event already sent above
                 return;
             }
             else if (wasCreator && gameRoom.Status == GameStatus.Waiting)
@@ -783,6 +789,7 @@ public class GameStateService : IGameStateService
                     await RemoveGameAfterGracePeriod(gameCode);
                 });
                 
+                // Note: PlayerDisconnected event already sent above
                 return;
             }
             else
@@ -790,15 +797,13 @@ public class GameStateService : IGameStateService
                 // Non-creator or game in progress - remove immediately
                 _storage.RemoveGameRoom(gameCode);
                 _logger.LogInformation($"Game {gameCode} removed - no players remaining");
+                // Note: PlayerDisconnected event already sent above
                 return;
             }
         }
 
         _storage.UpdateGameRoom(gameRoom);
 
-        // Notify other players
-        await _hubContext.Clients.Group(gameCode).SendAsync("PlayerDisconnected", player);
-        
         // Send updated game room to all remaining players
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
         var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, gameCode);
