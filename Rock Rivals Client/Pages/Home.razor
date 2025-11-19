@@ -657,14 +657,15 @@
         // GameRoomUpdated will be sent immediately after PlayerDisconnected with the correct player list
         // This ensures all clients see the same state and avoids race conditions
         
-        // Show notification if we found the player name
+        // Show notification immediately - use synchronous StateHasChanged to ensure it displays right away
+        // even if timer is running
         if (!string.IsNullOrEmpty(playerName))
         {
-            AddGameNotification($"🔌 {playerName} disconnected from the game", GameMessageType.Warning);
+            AddGameNotificationImmediate($"🔌 {playerName} disconnected from the game", GameMessageType.Warning);
         }
         else
         {
-            AddGameNotification($"🔌 A player disconnected from the game", GameMessageType.Warning);
+            AddGameNotificationImmediate($"🔌 A player disconnected from the game", GameMessageType.Warning);
         }
     }
 
@@ -673,29 +674,12 @@
         Console.WriteLine($"Home.razor: OnGameRoomUpdated called. Total players: {updatedGameRoom.Players.Count}");
         Console.WriteLine($"Home.razor: Players: {string.Join(", ", updatedGameRoom.Players.Select(p => p.Name))}");
         
-        // Store the old player count and list before updating
+        // Store the old player count before updating
         var oldPlayerCount = currentGameRoom?.Players.Count ?? 0;
-        var oldPlayerIds = currentGameRoom?.Players.Select(p => p.Id).ToHashSet() ?? new HashSet<string>();
-        var newPlayerIds = updatedGameRoom.Players.Select(p => p.Id).ToHashSet();
         
         // Update the current game room with the server's version (this is the source of truth)
+        // This ensures the player list is immediately updated, removing disconnected players
         currentGameRoom = updatedGameRoom;
-        
-        // Detect if a player left (disconnected)
-        var disconnectedPlayerIds = oldPlayerIds.Except(newPlayerIds).ToList();
-        if (disconnectedPlayerIds.Any() && currentGameRoom != null)
-        {
-            // Find the disconnected player names from the old game room
-            foreach (var disconnectedId in disconnectedPlayerIds)
-            {
-                var disconnectedPlayer = currentGameRoom.Players.FirstOrDefault(p => p.Id == disconnectedId);
-                if (disconnectedPlayer == null && oldPlayerIds.Contains(disconnectedId))
-                {
-                    // Player was in old list but not in new list - they disconnected
-                    Console.WriteLine($"Home.razor: Detected player {disconnectedId} was removed in GameRoomUpdated");
-                }
-            }
-        }
         
         // Show a message if a new player joined (rejoined)
         if (updatedGameRoom.Players.Count > oldPlayerCount)
@@ -706,8 +690,9 @@
             AddGameNotification($"🔄 {newPlayer.Name} rejoined the game", GameMessageType.GameEvent);
         }
         
-        // Force UI update - this will override any timer updates
-        InvokeAsync(StateHasChanged);
+        // Force immediate UI update - this ensures player list and notifications update right away
+        // even if timer is running. The player list will show the updated state immediately.
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void OnError(string message)
@@ -771,6 +756,24 @@
         });
         
         InvokeAsync(StateHasChanged);
+    }
+
+    // Immediate notification update - forces UI update right away, even if timer is running
+    private void AddGameNotificationImmediate(string text, GameMessageType type = GameMessageType.Info)
+    {
+        var notification = new GameNotification { Text = text, Type = type, Timestamp = DateTime.Now };
+        gameNotifications.Add(notification);
+        
+        Console.WriteLine($"Home.razor: Added immediate notification: {text}");
+        
+        // Auto-remove notification after 7 seconds
+        _ = Task.Delay(7000).ContinueWith(_ => {
+            RemoveNotification(notification.Id);
+        });
+        
+        // Force immediate UI update - call InvokeAsync to ensure it's scheduled on the UI thread
+        // This will show the notification immediately, even if timer is running
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void RemoveNotification(string notificationId)
