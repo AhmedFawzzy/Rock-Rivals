@@ -645,29 +645,57 @@
     {
         Console.WriteLine($"Home.razor: OnPlayerDisconnected called for player ID: {playerId}");
         
+        // Find player name for notification (before GameRoomUpdated removes them)
+        string? playerName = null;
         if (currentGameRoom != null)
         {
             var player = currentGameRoom.Players.FirstOrDefault(p => p.Id == playerId);
-            if (player != null)
-            {
-                currentGameRoom.Players.Remove(player);
-                Console.WriteLine($"Home.razor: Player {player.Name} disconnected and removed from currentGameRoom. Total players: {currentGameRoom.Players.Count}");
-                
-                // Add game notification for all game states
-                AddGameNotification($"🔌 {player.Name} disconnected from the game", GameMessageType.Warning);
-            }
+            playerName = player?.Name;
+        }
+        
+        // Don't manually modify currentGameRoom here - let GameRoomUpdated handle state updates
+        // GameRoomUpdated will be sent immediately after PlayerDisconnected with the correct player list
+        // This ensures all clients see the same state and avoids race conditions
+        
+        // Show notification if we found the player name
+        if (!string.IsNullOrEmpty(playerName))
+        {
+            AddGameNotification($"🔌 {playerName} disconnected from the game", GameMessageType.Warning);
+        }
+        else
+        {
+            AddGameNotification($"🔌 A player disconnected from the game", GameMessageType.Warning);
         }
     }
 
     private void OnGameRoomUpdated(GameRoom updatedGameRoom)
     {
         Console.WriteLine($"Home.razor: OnGameRoomUpdated called. Total players: {updatedGameRoom.Players.Count}");
+        Console.WriteLine($"Home.razor: Players: {string.Join(", ", updatedGameRoom.Players.Select(p => p.Name))}");
         
-        // Store the old player count before updating
+        // Store the old player count and list before updating
         var oldPlayerCount = currentGameRoom?.Players.Count ?? 0;
+        var oldPlayerIds = currentGameRoom?.Players.Select(p => p.Id).ToHashSet() ?? new HashSet<string>();
+        var newPlayerIds = updatedGameRoom.Players.Select(p => p.Id).ToHashSet();
         
-        // Update the current game room with the server's version
+        // Update the current game room with the server's version (this is the source of truth)
         currentGameRoom = updatedGameRoom;
+        
+        // Detect if a player left (disconnected)
+        var disconnectedPlayerIds = oldPlayerIds.Except(newPlayerIds).ToList();
+        if (disconnectedPlayerIds.Any() && currentGameRoom != null)
+        {
+            // Find the disconnected player names from the old game room
+            foreach (var disconnectedId in disconnectedPlayerIds)
+            {
+                var disconnectedPlayer = currentGameRoom.Players.FirstOrDefault(p => p.Id == disconnectedId);
+                if (disconnectedPlayer == null && oldPlayerIds.Contains(disconnectedId))
+                {
+                    // Player was in old list but not in new list - they disconnected
+                    Console.WriteLine($"Home.razor: Detected player {disconnectedId} was removed in GameRoomUpdated");
+                }
+            }
+        }
         
         // Show a message if a new player joined (rejoined)
         if (updatedGameRoom.Players.Count > oldPlayerCount)
@@ -678,6 +706,7 @@
             AddGameNotification($"🔄 {newPlayer.Name} rejoined the game", GameMessageType.GameEvent);
         }
         
+        // Force UI update - this will override any timer updates
         InvokeAsync(StateHasChanged);
     }
 

@@ -451,16 +451,10 @@
     {
         Console.WriteLine($"GameRoomComponent: OnPlayerDisconnected called for player ID: {playerId}");
         
-        if (GameRoom != null)
-        {
-            var player = GameRoom.Players.FirstOrDefault(p => p.Id == playerId);
-            if (player != null)
-            {
-                GameRoom.Players.Remove(player);
-                Console.WriteLine($"GameRoomComponent: Player {player.Name} disconnected and removed from GameRoom. Total players: {GameRoom.Players.Count}");
-                InvokeAsync(StateHasChanged);
-            }
-        }
+        // Don't manually modify GameRoom here - let GameRoomUpdated handle state updates
+        // GameRoomUpdated will be sent immediately after PlayerDisconnected with the correct player list
+        // This ensures all clients see the same state and avoids race conditions with timers
+        // The UI will be updated when GameRoomUpdated event is received
     }
 
     private void OnGameRoomUpdated(GameRoom updatedGameRoom)
@@ -468,8 +462,11 @@
         Console.WriteLine($"GameRoomComponent: OnGameRoomUpdated called. Total players: {updatedGameRoom.Players.Count}");
         Console.WriteLine($"GameRoomComponent: Players: {string.Join(", ", updatedGameRoom.Players.Select(p => p.Name))}");
         
-        // Update the game room with the server's version
+        // Update the game room with the server's version (this is the source of truth)
+        // This ensures the UI always reflects the server state, even if timers are running
         GameRoom = updatedGameRoom;
+        
+        // Force UI update - this will override any timer updates
         InvokeAsync(StateHasChanged);
     }
 

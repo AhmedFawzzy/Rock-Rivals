@@ -446,12 +446,13 @@ public class GameHubService : IAsyncDisposable
                 var player = JsonSerializer.Deserialize<Player>(json, options);
                 if (player != null)
                 {
-                    if (CurrentGameRoom != null)
-                    {
-                        CurrentGameRoom.Players.RemoveAll(p => p.Id == player.Id);
-                        Console.WriteLine($"GameHubService: Player {player.Name} disconnected and removed from CurrentGameRoom. Total players: {CurrentGameRoom.Players.Count}");
-                    }
-                    PlayerDisconnected?.Invoke(player.Id); // Still invoke with ID for existing subscribers
+                    // Don't manually modify CurrentGameRoom here - let GameRoomUpdated handle state updates
+                    // GameRoomUpdated will be sent immediately after PlayerDisconnected with the correct player list
+                    // This ensures all clients see the same state and avoids race conditions
+                    Console.WriteLine($"GameHubService: Player {player.Name} disconnected. Waiting for GameRoomUpdated to sync state.");
+                    
+                    // Still invoke the event for UI notifications, but don't modify state
+                    PlayerDisconnected?.Invoke(player.Id);
                 }
             }
             catch (Exception ex)
