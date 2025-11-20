@@ -135,17 +135,53 @@ public class GameStateService : IGameStateService
             return false; // Game end event already sent
         }
 
+        // Check if all players are disconnected
+        var allDisconnected = await CheckAndHandleAllPlayersDisconnected(gameCode);
+        if (allDisconnected)
+        {
+            return false; // Game end event already sent
+        }
+
+        // Check if there are any active players
+        var activePlayers = gameRoom.Players
+            .Where(p => p.Status != PlayerStatus.Disconnected)
+            .ToList();
+
+        if (activePlayers.Count == 0)
+        {
+            _logger.LogWarning($"StartNewTurn: No active players in game {gameCode}, ending game");
+            await HandleGameEndDueToDisconnections(gameCode);
+            return false;
+        }
+
         // Notify clients to cancel all timers
         await _hubContext.Clients.Group(gameCode).SendAsync("AllTimersCancelled");
 
-        // Advance to next player
+        // Advance to next player (this will automatically skip disconnected players)
         await _gameService.AdvanceTurnAsync(gameCode);
         var updatedGameRoom = _storage.GetGameRoom(gameCode);
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
 
         if (currentPlayer == null)
         {
+            _logger.LogWarning($"StartNewTurn: Could not find current player after advancing turn in game {gameCode}");
             return false;
+        }
+
+        // Verify the current player is not disconnected (should never happen after AdvanceTurnAsync)
+        if (currentPlayer.Status == PlayerStatus.Disconnected)
+        {
+            _logger.LogError($"StartNewTurn: Current player {currentPlayer.Name} is disconnected after turn advancement in game {gameCode}");
+            // Try advancing one more time
+            await _gameService.AdvanceTurnAsync(gameCode);
+            currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+            
+            if (currentPlayer == null || currentPlayer.Status == PlayerStatus.Disconnected)
+            {
+                _logger.LogError($"StartNewTurn: Still cannot find active player, ending game {gameCode}");
+                await HandleGameEndDueToDisconnections(gameCode);
+                return false;
+            }
         }
 
         // Transition to question selection phase using database state ID
@@ -174,7 +210,7 @@ public class GameStateService : IGameStateService
 
         // Client will handle timeout and call NotifyPlayerTimeout when timer expires
 
-        _logger.LogInformation($"Started new turn for player {currentPlayer.Name} in game {gameCode}");
+        _logger.LogInformation($"StartNewTurn: Started new turn for player {currentPlayer.Name} (ID: {currentPlayer.Id}) in game {gameCode}. Player status: {currentPlayer.Status}, Active players: {activePlayers.Count}");
         return true;
     }
 
@@ -566,6 +602,7 @@ public class GameStateService : IGameStateService
 
     private Models.Game.Player? GetNextAvailablePlayerToAnswer(Models.Game.GameRoom gameRoom, string currentPlayerId)
     {
+        // Get only active (non-disconnected) players
         var orderedPlayers = gameRoom.Players
             .Where(p => p.Status != PlayerStatus.Disconnected)
             .OrderBy(p => p.JoinOrder)
@@ -573,26 +610,33 @@ public class GameStateService : IGameStateService
 
         if (orderedPlayers.Count == 0)
         {
+            _logger.LogWarning($"GetNextAvailablePlayerToAnswer: No active players in game {gameRoom.Code}");
             return null;
         }
 
         int startIndex = orderedPlayers.FindIndex(p => p.Id == currentPlayerId);
         if (startIndex < 0)
         {
+            _logger.LogWarning($"GetNextAvailablePlayerToAnswer: Current player {currentPlayerId} not found in active players in game {gameRoom.Code}");
+            // Start from beginning
             startIndex = -1;
         }
 
+        // Look for next player who hasn't answered
         for (int step = 1; step <= orderedPlayers.Count; step++)
         {
             int idx = (startIndex + step) % orderedPlayers.Count;
             var candidate = orderedPlayers[idx];
+            
             if (!gameRoom.GameState.PlayersAnswered.Contains(candidate.Id))
             {
+                _logger.LogInformation($"GetNextAvailablePlayerToAnswer: Found {candidate.Name} (ID: {candidate.Id}) in game {gameRoom.Code}");
                 return candidate;
             }
         }
 
-        return null;
+        _logger.LogInformation($"GetNextAvailablePlayerToAnswer: All active players have answered in game {gameRoom.Code}");
+        return null; // All active players have answered
     }
 
     public async Task<bool> EndQuestion(string gameCode, bool playerContinues = false, string continuingPlayerId = "")
@@ -684,130 +728,178 @@ public class GameStateService : IGameStateService
 
         _logger.LogInformation($"Handling disconnection of player {player.Name} in game {gameCode}");
 
-        // Notify clients to cancel any timers for this player
-        await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
-        {
-            Type = "QuestionSelection",
-            PlayerId = playerId
-        });
-        await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
-        {
-            Type = "Answer",
-            PlayerId = playerId
-        });
+        // Mark disconnection time
+        player.LastActivity = DateTime.UtcNow;
 
-        // Handle based on current game phase before removing player
-        var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
-        var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
-        
-        if (gameRoom.GameState.CurrentGameStateId == selectingQuestionStateId && 
-            gameRoom.GameState.CurrentPlayerId == playerId)
+        // Handle based on game status
+        if (gameRoom.Status == GameStatus.Waiting)
         {
-            // Player was selecting a question, move to next player
-            await StartNewTurn(gameCode);
-        }
-        else if (gameRoom.GameState.CurrentGameStateId == answeringQuestionStateId || 
-                 gameRoom.GameState.CurrentGameStateId == _gameStateMapping.GetQuestionSelectedStateId())
-        {
-            // Player was answering or waiting to answer
-            if (!gameRoom.GameState.PlayersAnswered.Contains(playerId))
+            // In waiting room: Remove player completely
+            _logger.LogInformation($"Removing player {player.Name} from waiting room {gameCode}");
+            
+            // Notify clients to cancel any timers for this player
+            await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
             {
-                // Mark as timed out and continue
-                gameRoom.GameState.PlayersAnswered.Add(playerId);
-                gameRoom.GameState.PlayerAnswers[playerId] = -1;
-                
-                // Also store in AllPlayerAnswers for sync purposes
-                var questionId = gameRoom.GameState.CurrentQuestionId!.Value;
-                if (!gameRoom.GameState.AllPlayerAnswers.ContainsKey(questionId))
-                {
-                    gameRoom.GameState.AllPlayerAnswers[questionId] = new Dictionary<string, int>();
-                }
-                gameRoom.GameState.AllPlayerAnswers[questionId][playerId] = -1;
-                
-                _storage.UpdateGameRoom(gameRoom);
-                
-                // Trigger sync for player answer (disconnection timeout)
-                if (_syncService != null)
-                {
-                    _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "player_answered"));
-                }
-
-                await MoveToNextPlayerOrEndQuestion(gameCode);
+                Type = "QuestionSelection",
+                PlayerId = playerId
+            });
+            await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
+            {
+                Type = "Answer",
+                PlayerId = playerId
+            });
+            
+            gameRoom.Players.Remove(player);
+            _storage.RemovePlayer(playerId);
+            _storage.UpdateGameRoom(gameRoom);
+            
+            // Notify other players
+            await _hubContext.Clients.Group(gameCode).SendAsync("PlayerLeft", player);
+            
+            // Sync to database
+            if (_syncService != null)
+            {
+                _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "player_left"
+                ));
             }
-        }
 
-        // Remove player from the game room entirely
-        gameRoom.Players.Remove(player);
-        _storage.RemovePlayer(playerId);
-
-        // Trigger sync for player leaving
-        if (_syncService != null)
-        {
-            _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "player_left"));
-        }
-
-        // IMPORTANT: Send PlayerDisconnected event BEFORE checking if game should be removed
-        // This ensures all clients are notified even if the game is removed
-        await _hubContext.Clients.Group(gameCode).SendAsync("PlayerDisconnected", player);
-        _logger.LogInformation($"Sent PlayerDisconnected event for player {player.Name} in game {gameCode}");
-
-        // Check if this was the creator disconnecting
-        bool wasCreator = gameRoom.CreatorId == playerId;
-        
-        // If creator left, assign new creator if there are other players
-        if (wasCreator && gameRoom.Players.Count > 0)
-        {
-            var newCreator = gameRoom.Players.First();
-            newCreator.IsCreator = true;
-            gameRoom.CreatorId = newCreator.Id;
-        }
-
-        // If no players left, handle based on room type
-        if (gameRoom.Players.Count == 0)
-        {
-            if (gameRoom.IsStaticRoom)
+            _logger.LogInformation($"Player {player.Name} removed from game {gameCode}. Players remaining: {gameRoom.Players.Count}");
+            
+            // Check if creator left - cancel game
+            if (player.IsCreator && gameRoom.Players.Count > 0)
             {
-                // Static room - keep it alive, just update last activity
-                gameRoom.LastActivity = DateTime.UtcNow;
-                gameRoom.GracePeriodEndTime = null; // Clear any grace period
-                _storage.UpdateGameRoom(gameRoom);
-                _logger.LogInformation($"Static game {gameCode} has no players but remains available for joining");
-                // Note: PlayerDisconnected event already sent above
-                return;
-            }
-            else if (wasCreator && gameRoom.Status == GameStatus.Waiting)
-            {
-                // Creator disconnected from waiting room - start 5-second grace period
-                gameRoom.GracePeriodEndTime = DateTime.UtcNow.AddSeconds(5);
-                _storage.UpdateGameRoom(gameRoom);
-                
-                _logger.LogInformation($"Creator disconnected from waiting game {gameCode}. Starting 5-second grace period.");
-                
-                // Schedule game removal after grace period
-                _ = Task.Delay(5000).ContinueWith(async _ =>
+                _logger.LogInformation($"Creator left waiting room {gameCode}, cancelling game");
+                await _hubContext.Clients.Group(gameCode).SendAsync("GameCancelled", new
                 {
-                    await RemoveGameAfterGracePeriod(gameCode);
+                    GameCode = gameCode,
+                    Reason = "Creator left the game",
+                    Timestamp = DateTime.UtcNow
                 });
-                
-                // Note: PlayerDisconnected event already sent above
-                return;
-            }
-            else
-            {
-                // Non-creator or game in progress - remove immediately
                 _storage.RemoveGameRoom(gameCode);
-                _logger.LogInformation($"Game {gameCode} removed - no players remaining");
-                // Note: PlayerDisconnected event already sent above
-                return;
             }
         }
+        else if (gameRoom.Status == GameStatus.InProgress)
+        {
+            // In active game: Mark as disconnected, don't remove
+            _logger.LogInformation($"Marking player {player.Name} as disconnected in active game {gameCode}");
+            
+            // Notify clients to cancel any timers for this player
+            try
+            {
+                await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
+                {
+                    Type = "QuestionSelection",
+                    PlayerId = playerId
+                });
+                await _hubContext.Clients.Group(gameCode).SendAsync("TimerCancelled", new
+                {
+                    Type = "Answer",
+                    PlayerId = playerId
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error sending TimerCancelled events for player {playerId} in game {gameCode}");
+            }
+            
+            player.Status = PlayerStatus.Disconnected;
+            _storage.UpdatePlayer(player);
+            _storage.UpdateGameRoom(gameRoom);
+            
+            // Immediately notify ALL clients in the game group about the disconnection
+            // This ensures all players see the disconnection status in real-time
+            try
+            {
+                await _hubContext.Clients.Group(gameCode).SendAsync("PlayerDisconnected", player);
+                _logger.LogInformation($"Successfully sent PlayerDisconnected event to all clients in game {gameCode} for player {player.Name} (ID: {player.Id})");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error sending PlayerDisconnected event for player {playerId} in game {gameCode}");
+                // Continue even if event sending fails - we still need to update game state
+            }
+            
+            // Update game room for all clients to reflect the disconnected status
+            try
+            {
+                await SendGameRoomUpdate(gameCode);
+                _logger.LogInformation($"Successfully sent GameRoomUpdated event after player {player.Name} disconnected");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error sending GameRoomUpdated event after player {playerId} disconnected in game {gameCode}");
+            }
+            
+            // Check if this affects current turn
+            if (gameRoom.GameState.CurrentPlayerId == playerId)
+            {
+                _logger.LogInformation($"Current player {player.Name} disconnected, handling turn skip");
+                
+                // Handle based on current phase
+                var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+                var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
+                
+                if (gameRoom.GameState.CurrentGameStateId == selectingQuestionStateId)
+                {
+                    await HandleQuestionSelectionTimeout(gameCode, playerId);
+                }
+                else if (gameRoom.GameState.CurrentGameStateId == answeringQuestionStateId || 
+                         gameRoom.GameState.CurrentGameStateId == _gameStateMapping.GetQuestionSelectedStateId())
+                {
+                    // Player was answering or waiting to answer
+                    if (!gameRoom.GameState.PlayersAnswered.Contains(playerId))
+                    {
+                        // Mark as timed out and continue
+                        gameRoom.GameState.PlayersAnswered.Add(playerId);
+                        gameRoom.GameState.PlayerAnswers[playerId] = -1;
+                        
+                        // Also store in AllPlayerAnswers for sync purposes
+                        var questionId = gameRoom.GameState.CurrentQuestionId!.Value;
+                        if (!gameRoom.GameState.AllPlayerAnswers.ContainsKey(questionId))
+                        {
+                            gameRoom.GameState.AllPlayerAnswers[questionId] = new Dictionary<string, int>();
+                        }
+                        gameRoom.GameState.AllPlayerAnswers[questionId][playerId] = -1;
+                        
+                        _storage.UpdateGameRoom(gameRoom);
+                        
+                        // Trigger sync for player answer (disconnection timeout)
+                        if (_syncService != null)
+                        {
+                            _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "player_answered"));
+                        }
 
-        _storage.UpdateGameRoom(gameRoom);
+                        await MoveToNextPlayerOrEndQuestion(gameCode);
+                    }
+                }
+            }
+            
+            // Check if all active players are disconnected
+            var activePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).ToList();
+            if (activePlayers.Count == 0)
+            {
+                _logger.LogInformation($"All players disconnected from game {gameCode}, marking for cleanup");
+                // Game will be cleaned up by ConnectionMonitorService
+            }
+        }
+        else if (gameRoom.Status == GameStatus.Ended)
+        {
+            // Game already ended, just remove the player
+            _logger.LogInformation($"Removing player {player.Name} from ended game {gameCode}");
+            gameRoom.Players.Remove(player);
+            _storage.RemovePlayer(playerId);
+            _storage.UpdateGameRoom(gameRoom);
+        }
+    }
 
-        // Send updated game room to all remaining players
+    private async Task SendGameRoomUpdate(string gameCode)
+    {
+        var gameRoom = _storage.GetGameRoom(gameCode);
+        if (gameRoom == null) return;
+        
+        var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
         var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
         var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, gameCode);
-        var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
         
         await _hubContext.Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
         {
@@ -815,8 +907,6 @@ public class GameStateService : IGameStateService
             CurrentPlayer = currentPlayer,
             CategoriesWithQuestions = categoriesWithQuestions
         });
-        
-        _logger.LogInformation($"Player {player.Name} removed from game {gameCode}. Players remaining: {gameRoom.Players.Count}");
     }
 
     private async Task MoveToNextPlayerOrEndQuestion(string gameCode)
@@ -827,17 +917,24 @@ public class GameStateService : IGameStateService
             return;
         }
 
-        var activePlayers = gameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).ToList();
+        // Get only active (non-disconnected) players
+        var activePlayers = gameRoom.Players
+            .Where(p => p.Status != PlayerStatus.Disconnected)
+            .ToList();
+        
         var answeredCount = gameRoom.GameState.PlayersAnswered.Count;
+
+        _logger.LogInformation($"MoveToNextPlayerOrEndQuestion: {answeredCount} answered, {activePlayers.Count} active players in game {gameCode}");
 
         if (answeredCount >= activePlayers.Count)
         {
-            // All players have answered, end the question
+            // All active players have answered, end the question
+            _logger.LogInformation($"All active players answered, ending question in game {gameCode}");
             await EndQuestion(gameCode, false);
         }
         else
         {
-            // Move to next player
+            // Move to next active player
             var nextPlayer = GetNextPlayerToAnswer(gameRoom);
             if (nextPlayer != null)
             {
@@ -884,7 +981,8 @@ public class GameStateService : IGameStateService
             }
             else
             {
-                // No more players available, end question
+                // No more active players available, end question
+                _logger.LogInformation($"No more active players available, ending question in game {gameCode}");
                 await EndQuestion(gameCode, false);
             }
         }
@@ -892,6 +990,7 @@ public class GameStateService : IGameStateService
 
     private Models.Game.Player? GetNextPlayerToAnswer(Models.Game.GameRoom gameRoom)
     {
+        // Get only active (non-disconnected) players
         var activePlayers = gameRoom.Players
             .Where(p => p.Status != PlayerStatus.Disconnected)
             .OrderBy(p => p.JoinOrder)
@@ -914,10 +1013,17 @@ public class GameStateService : IGameStateService
         if (lastAnsweredIndex == -1)
         {
             _logger.LogWarning($"GetNextPlayerToAnswer: Last answered player {lastAnsweredPlayer} not found in active players in game {gameRoom.Code}");
+            // Last answered player is disconnected, start from the first active player who hasn't answered
+            var firstAvailable = activePlayers.FirstOrDefault(p => !gameRoom.GameState.PlayersAnswered.Contains(p.Id));
+            if (firstAvailable != null)
+            {
+                _logger.LogInformation($"GetNextPlayerToAnswer: Found first available active player {firstAvailable.Name} (ID: {firstAvailable.Id})");
+                return firstAvailable;
+            }
             return null;
         }
 
-        _logger.LogInformation($"GetNextPlayerToAnswer: Last answered player index: {lastAnsweredIndex}, Total active players: {activePlayers.Count}, Players answered: {gameRoom.GameState.PlayersAnswered.Count}");
+        _logger.LogInformation($"GetNextPlayerToAnswer: Last answered at index {lastAnsweredIndex}, checking {activePlayers.Count} active players, Players answered: {gameRoom.GameState.PlayersAnswered.Count}");
 
         // Find next player who hasn't answered yet
         for (int i = 1; i <= activePlayers.Count; i++)
@@ -932,8 +1038,8 @@ public class GameStateService : IGameStateService
             }
         }
 
-        _logger.LogWarning($"GetNextPlayerToAnswer: No available next player found in game {gameRoom.Code}. All players have answered.");
-        return null; // All players have answered
+        _logger.LogWarning($"GetNextPlayerToAnswer: No available next player found, all active players have answered in game {gameRoom.Code}");
+        return null; // All active players have answered
     }
 
     public async Task<bool> CheckAndHandleGameEnd(string gameCode)
@@ -1044,6 +1150,89 @@ public class GameStateService : IGameStateService
         });
 
         _logger.LogInformation($"Game {gameCode} ended. Winner(s): {string.Join(", ", winners.Select(w => w.PlayerName))}");
+    }
+
+    /// <summary>
+    /// Checks if all players in a game are disconnected and ends the game if so.
+    /// </summary>
+    private async Task<bool> CheckAndHandleAllPlayersDisconnected(string gameCode)
+    {
+        var gameRoom = _storage.GetGameRoom(gameCode);
+        if (gameRoom == null || gameRoom.Status != GameStatus.InProgress)
+        {
+            return false;
+        }
+
+        var activePlayers = gameRoom.Players
+            .Where(p => p.Status != PlayerStatus.Disconnected)
+            .ToList();
+
+        if (activePlayers.Count == 0)
+        {
+            _logger.LogInformation($"All players disconnected from game {gameCode}, ending game");
+            
+            // End the game with a special message
+            await HandleGameEndDueToDisconnections(gameCode);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Ends the game when all players have disconnected.
+    /// </summary>
+    private async Task HandleGameEndDueToDisconnections(string gameCode)
+    {
+        var gameRoom = _storage.GetGameRoom(gameCode);
+        if (gameRoom == null)
+        {
+            return;
+        }
+
+        _logger.LogInformation($"Ending game {gameCode} due to all players disconnecting");
+
+        // Notify clients to cancel all timers
+        await _hubContext.Clients.Group(gameCode).SendAsync("AllTimersCancelled");
+
+        // Update game status to ended
+        gameRoom.Status = GameStatus.Ended;
+        _storage.UpdateGameRoom(gameRoom);
+        
+        // Trigger sync for game state change
+        if (_syncService != null)
+        {
+            _ = Task.Run(async () => await _syncService.HandleDataChangeAsync(gameCode, "game_status_changed"));
+        }
+
+        // Create game end results showing all players as disconnected
+        var gameEndResults = new
+        {
+            GameCode = gameCode,
+            GameName = gameRoom.Name,
+            EndReason = "All players disconnected",
+            FinalScores = gameRoom.Players
+                .OrderByDescending(p => p.Score)
+                .ThenBy(p => p.JoinOrder)
+                .Select((p, index) => new
+                {
+                    Rank = index + 1,
+                    PlayerId = p.Id,
+                    PlayerName = p.Name,
+                    Score = p.Score,
+                    IsCreator = p.IsCreator,
+                    Status = "Disconnected"
+                })
+                .ToList(),
+            TotalQuestions = gameRoom.UsedQuestionIds.Count,
+            GameDuration = DateTime.UtcNow - gameRoom.CreatedAt,
+            EndedAt = DateTime.UtcNow
+        };
+
+        // Send game end event (if any clients are still connected)
+        await _hubContext.Clients.Group(gameCode).SendAsync("GameEnded", gameEndResults);
+
+        _logger.LogInformation($"Game {gameCode} ended due to all players disconnecting");
     }
 
     private bool CanTransitionTo(Models.Game.GameRoom gameRoom, TurnPhase newPhase)

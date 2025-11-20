@@ -645,7 +645,7 @@
     {
         Console.WriteLine($"Home.razor: OnPlayerDisconnected called for player ID: {playerId}");
         
-        // Find player name for notification (before GameRoomUpdated removes them)
+        // Find player name for notification (before removal)
         string? playerName = null;
         if (currentGameRoom != null)
         {
@@ -653,12 +653,15 @@
             playerName = player?.Name;
         }
         
-        // Don't manually modify currentGameRoom here - let GameRoomUpdated handle state updates
-        // GameRoomUpdated will be sent immediately after PlayerDisconnected with the correct player list
-        // This ensures all clients see the same state and avoids race conditions
+        // Sync local state with GameHubService (which already removed the player)
+        // This provides immediate UI feedback while GameRoomUpdated ensures authoritative state
+        if (currentGameRoom != null && GameHub.CurrentGameRoom != null)
+        {
+            currentGameRoom = GameHub.CurrentGameRoom;
+            Console.WriteLine($"Home.razor: Synced currentGameRoom after player disconnect. Total players: {currentGameRoom.Players.Count}");
+        }
         
-        // Show notification immediately - use synchronous StateHasChanged to ensure it displays right away
-        // even if timer is running
+        // Show notification immediately
         if (!string.IsNullOrEmpty(playerName))
         {
             AddGameNotificationImmediate($"🔌 {playerName} disconnected from the game", GameMessageType.Warning);
@@ -667,6 +670,9 @@
         {
             AddGameNotificationImmediate($"🔌 A player disconnected from the game", GameMessageType.Warning);
         }
+        
+        // Force immediate UI update to reflect player removal
+        InvokeAsync(StateHasChanged);
     }
 
     private void OnGameRoomUpdated(GameRoom updatedGameRoom)

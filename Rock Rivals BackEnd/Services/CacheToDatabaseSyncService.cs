@@ -231,7 +231,7 @@ public class CacheToDatabaseSyncService : ICacheToDatabaseSyncService
             if (gameData.Rows.Count == 0) return;
 
             var gameId = Convert.ToInt32(gameData.Rows[0]["id"]);
-            var currentDbStatus = Convert.ToInt32(gameData.Rows[0]["status"]);
+            var currentDbStatus = Convert.ToInt32(gameData.Rows[0]["current_state"]);
 
             // Only update game status if it has changed
             var newState = (int)gameRoom.Status;

@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Hash": "p1uylpyWpuJYlpmGgu0YJrqRqiTLwi3pAgJYR2JtfAU=",
+  "Hash": "p3+a5iPxAmP97i4MW78Ryw02/7GX5LJEGqaIgatxbao=",
   "Source": "Rock Rivals Client",
   "BasePath": "/",
   "Mode": "Root",
@@ -52,8 +52,8 @@
       "RelatedAsset": "",
       "AssetTraitName": "WasmResource",
       "AssetTraitValue": "manifest",
-      "Fingerprint": "gnrm4r73y2",
-      "Integrity": "fDUU/hUEKiIrWjfiPi6csr3QyhL3McF8X9SdAmRDFk0=",
+      "Fingerprint": "kv8ntx9vxn",
+      "Integrity": "sD2V/YH5ojIepC0ego09ER/mIbAT7QAON4W2JFOSUus=",
       "CopyToOutputDirectory": "PreserveNewest",
       "CopyToPublishDirectory": "Never",
       "OriginalItemSpec": "obj\\Debug\\net8.0\\blazor.boot.json"
@@ -1207,8 +1207,8 @@
       "RelatedAsset": "",
       "AssetTraitName": "WasmResource",
       "AssetTraitValue": "symbol",
-      "Fingerprint": "3graujkl1p",
-      "Integrity": "jcx/DHbT5f3LWcX7k8ufHYi3kswXPPMw52p1+SwYJfY=",
+      "Fingerprint": "nm9ivt5x6b",
+      "Integrity": "wVsgxsG+SIy9WuYt+6snOai2zcl5fnHtMyaQk2KSYV4=",
       "CopyToOutputDirectory": "PreserveNewest",
       "CopyToPublishDirectory": "Never",
       "OriginalItemSpec": "obj\\Debug\\net8.0\\Rock Rivals Client.pdb"
@@ -1228,8 +1228,8 @@
       "RelatedAsset": "",
       "AssetTraitName": "WasmResource",
       "AssetTraitValue": "runtime",
-      "Fingerprint": "cqqxz2xcuy",
-      "Integrity": "bJ+PqP9Tgs2RZriQ+1BuCHUQ3mHdTjWuiZpJcJZPRH0=",
+      "Fingerprint": "pt94s2kewm",
+      "Integrity": "Q1GN3YxBntK0qEW8DlfuWMMRh8rU81JjsgyfuwsGL60=",
       "CopyToOutputDirectory": "PreserveNewest",
       "CopyToPublishDirectory": "Never",
       "OriginalItemSpec": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\webcil\\Rock Rivals Client.wasm"
@@ -5519,7 +5519,7 @@
       "OriginalItemSpec": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\Microsoft.Extensions.Primitives.wasm"
     },
     {
-      "Identity": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\7ysrrb4eff-gnrm4r73y2.gz",
+      "Identity": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\7ysrrb4eff-kv8ntx9vxn.gz",
       "SourceId": "Rock Rivals Client",
       "SourceType": "Computed",
       "ContentRoot": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\",
@@ -5533,8 +5533,8 @@
       "RelatedAsset": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\blazor.boot.json",
       "AssetTraitName": "Content-Encoding",
       "AssetTraitValue": "gzip",
-      "Fingerprint": "15omromygr",
-      "Integrity": "tV5PXN9K4wx4krKk7w+7a9T7SnV8fbdmLCa+ZgCvTLY=",
+      "Fingerprint": "gcba02ny4a",
+      "Integrity": "EHBYqs1kx+yk8Bo17Jflpg9kdL+iTv8V9UKu0QPQMiI=",
       "CopyToOutputDirectory": "PreserveNewest",
       "CopyToPublishDirectory": "Never",
       "OriginalItemSpec": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\blazor.boot.json"
@@ -6149,7 +6149,7 @@
       "OriginalItemSpec": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\System.Text.Json.wasm"
     },
     {
-      "Identity": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\bwwciecb6k-3graujkl1p.gz",
+      "Identity": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\bwwciecb6k-nm9ivt5x6b.gz",
       "SourceId": "Rock Rivals Client",
       "SourceType": "Computed",
       "ContentRoot": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\",
@@ -6163,8 +6163,8 @@
       "RelatedAsset": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\Rock Rivals Client.pdb",
       "AssetTraitName": "Content-Encoding",
       "AssetTraitValue": "gzip",
-      "Fingerprint": "drlf0ixls8",
-      "Integrity": "Fwwtzc0N7ZzcomY/0NsiHH/ei2WjHzdllLLODdmo+fU=",
+      "Fingerprint": "q6gs12jwqo",
+      "Integrity": "DqbMz97Y1deBR0H45CcTgBDOGhUcgfNe0uOfYfEzE+M=",
       "CopyToOutputDirectory": "PreserveNewest",
       "CopyToPublishDirectory": "Never",
       "OriginalItemSpec": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\Rock Rivals Client.pdb"
@@ -9110,7 +9110,7 @@
       "OriginalItemSpec": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\Microsoft.AspNetCore.Http.Connections.Common.wasm"
     },
     {
-      "Identity": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\yzbldzkfhs-cqqxz2xcuy.gz",
+      "Identity": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\yzbldzkfhs-pt94s2kewm.gz",
       "SourceId": "Rock Rivals Client",
       "SourceType": "Computed",
       "ContentRoot": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\",
@@ -9124,8 +9124,8 @@
       "RelatedAsset": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\Rock Rivals Client.wasm",
       "AssetTraitName": "Content-Encoding",
       "AssetTraitValue": "gzip",
-      "Fingerprint": "i5lx50vszm",
-      "Integrity": "Vv50r0PMKFBzklwmJ8emZv8HOjj3J2x7yfi3daTEHcw=",
+      "Fingerprint": "9shiw5zoy8",
+      "Integrity": "ia4dxh+Tbwtu6ysBuaa/+FbGsWc6v64pBWbj2hMVAas=",
       "CopyToOutputDirectory": "PreserveNewest",
       "CopyToPublishDirectory": "Never",
       "OriginalItemSpec": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\bin\\Debug\\net8.0\\wwwroot\\_framework\\Rock Rivals Client.wasm"
@@ -9503,11 +9503,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"fDUU/hUEKiIrWjfiPi6csr3QyhL3McF8X9SdAmRDFk0=\""
+          "Value": "\"sD2V/YH5ojIepC0ego09ER/mIbAT7QAON4W2JFOSUus=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 15:00:17 GMT"
+          "Value": "Wed, 19 Nov 2025 21:43:40 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -9517,18 +9517,18 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-fDUU/hUEKiIrWjfiPi6csr3QyhL3McF8X9SdAmRDFk0="
+          "Value": "sha256-sD2V/YH5ojIepC0ego09ER/mIbAT7QAON4W2JFOSUus="
         }
       ]
     },
     {
       "Route": "_framework/blazor.boot.json",
-      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\7ysrrb4eff-gnrm4r73y2.gz",
+      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\7ysrrb4eff-kv8ntx9vxn.gz",
       "Selectors": [
         {
           "Name": "Content-Encoding",
           "Value": "gzip",
-          "Quality": "0.000107898144"
+          "Quality": "0.000107909787"
         }
       ],
       "ResponseHeaders": [
@@ -9538,15 +9538,15 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "9267"
+          "Value": "9266"
         },
         {
           "Name": "ETag",
-          "Value": "\"tV5PXN9K4wx4krKk7w+7a9T7SnV8fbdmLCa+ZgCvTLY=\""
+          "Value": "\"EHBYqs1kx+yk8Bo17Jflpg9kdL+iTv8V9UKu0QPQMiI=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 14:58:54 GMT"
+          "Value": "Wed, 19 Nov 2025 20:40:59 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -9566,19 +9566,19 @@
         },
         {
           "Name": "ETag",
-          "Value": "W/\"fDUU/hUEKiIrWjfiPi6csr3QyhL3McF8X9SdAmRDFk0=\""
+          "Value": "W/\"sD2V/YH5ojIepC0ego09ER/mIbAT7QAON4W2JFOSUus=\""
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-fDUU/hUEKiIrWjfiPi6csr3QyhL3McF8X9SdAmRDFk0="
+          "Value": "sha256-sD2V/YH5ojIepC0ego09ER/mIbAT7QAON4W2JFOSUus="
         }
       ]
     },
     {
       "Route": "_framework/blazor.boot.json.gz",
-      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\7ysrrb4eff-gnrm4r73y2.gz",
+      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\7ysrrb4eff-kv8ntx9vxn.gz",
       "Selectors": [],
       "ResponseHeaders": [
         {
@@ -9587,7 +9587,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "9267"
+          "Value": "9266"
         },
         {
           "Name": "Content-Type",
@@ -9595,11 +9595,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"tV5PXN9K4wx4krKk7w+7a9T7SnV8fbdmLCa+ZgCvTLY=\""
+          "Value": "\"EHBYqs1kx+yk8Bo17Jflpg9kdL+iTv8V9UKu0QPQMiI=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 14:58:54 GMT"
+          "Value": "Wed, 19 Nov 2025 20:40:59 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -9617,7 +9617,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-tV5PXN9K4wx4krKk7w+7a9T7SnV8fbdmLCa+ZgCvTLY="
+          "Value": "sha256-EHBYqs1kx+yk8Bo17Jflpg9kdL+iTv8V9UKu0QPQMiI="
         }
       ]
     },
@@ -17030,7 +17030,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "141160"
+          "Value": "141280"
         },
         {
           "Name": "Content-Type",
@@ -17038,11 +17038,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"jcx/DHbT5f3LWcX7k8ufHYi3kswXPPMw52p1+SwYJfY=\""
+          "Value": "\"wVsgxsG+SIy9WuYt+6snOai2zcl5fnHtMyaQk2KSYV4=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 15:00:17 GMT"
+          "Value": "Wed, 19 Nov 2025 21:43:40 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -17052,18 +17052,18 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-jcx/DHbT5f3LWcX7k8ufHYi3kswXPPMw52p1+SwYJfY="
+          "Value": "sha256-wVsgxsG+SIy9WuYt+6snOai2zcl5fnHtMyaQk2KSYV4="
         }
       ]
     },
     {
       "Route": "_framework/Rock Rivals Client.pdb",
-      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\bwwciecb6k-3graujkl1p.gz",
+      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\bwwciecb6k-nm9ivt5x6b.gz",
       "Selectors": [
         {
           "Name": "Content-Encoding",
           "Value": "gzip",
-          "Quality": "0.000010553310"
+          "Quality": "0.000010526981"
         }
       ],
       "ResponseHeaders": [
@@ -17073,15 +17073,15 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "94756"
+          "Value": "94993"
         },
         {
           "Name": "ETag",
-          "Value": "\"Fwwtzc0N7ZzcomY/0NsiHH/ei2WjHzdllLLODdmo+fU=\""
+          "Value": "\"DqbMz97Y1deBR0H45CcTgBDOGhUcgfNe0uOfYfEzE+M=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 14:58:54 GMT"
+          "Value": "Wed, 19 Nov 2025 20:40:58 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -17101,19 +17101,19 @@
         },
         {
           "Name": "ETag",
-          "Value": "W/\"jcx/DHbT5f3LWcX7k8ufHYi3kswXPPMw52p1+SwYJfY=\""
+          "Value": "W/\"wVsgxsG+SIy9WuYt+6snOai2zcl5fnHtMyaQk2KSYV4=\""
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-jcx/DHbT5f3LWcX7k8ufHYi3kswXPPMw52p1+SwYJfY="
+          "Value": "sha256-wVsgxsG+SIy9WuYt+6snOai2zcl5fnHtMyaQk2KSYV4="
         }
       ]
     },
     {
       "Route": "_framework/Rock Rivals Client.pdb.gz",
-      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\bwwciecb6k-3graujkl1p.gz",
+      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\bwwciecb6k-nm9ivt5x6b.gz",
       "Selectors": [],
       "ResponseHeaders": [
         {
@@ -17122,7 +17122,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "94756"
+          "Value": "94993"
         },
         {
           "Name": "Content-Type",
@@ -17130,11 +17130,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"Fwwtzc0N7ZzcomY/0NsiHH/ei2WjHzdllLLODdmo+fU=\""
+          "Value": "\"DqbMz97Y1deBR0H45CcTgBDOGhUcgfNe0uOfYfEzE+M=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 14:58:54 GMT"
+          "Value": "Wed, 19 Nov 2025 20:40:58 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -17152,7 +17152,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-Fwwtzc0N7ZzcomY/0NsiHH/ei2WjHzdllLLODdmo+fU="
+          "Value": "sha256-DqbMz97Y1deBR0H45CcTgBDOGhUcgfNe0uOfYfEzE+M="
         }
       ]
     },
@@ -17167,7 +17167,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "305429"
+          "Value": "305941"
         },
         {
           "Name": "Content-Type",
@@ -17175,11 +17175,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"bJ+PqP9Tgs2RZriQ+1BuCHUQ3mHdTjWuiZpJcJZPRH0=\""
+          "Value": "\"Q1GN3YxBntK0qEW8DlfuWMMRh8rU81JjsgyfuwsGL60=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 15:00:17 GMT"
+          "Value": "Wed, 19 Nov 2025 21:43:40 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -17189,18 +17189,18 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-bJ+PqP9Tgs2RZriQ+1BuCHUQ3mHdTjWuiZpJcJZPRH0="
+          "Value": "sha256-Q1GN3YxBntK0qEW8DlfuWMMRh8rU81JjsgyfuwsGL60="
         }
       ]
     },
     {
       "Route": "_framework/Rock Rivals Client.wasm",
-      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\yzbldzkfhs-cqqxz2xcuy.gz",
+      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\yzbldzkfhs-pt94s2kewm.gz",
       "Selectors": [
         {
           "Name": "Content-Encoding",
           "Value": "gzip",
-          "Quality": "0.000010305985"
+          "Quality": "0.000010256831"
         }
       ],
       "ResponseHeaders": [
@@ -17210,15 +17210,15 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "97030"
+          "Value": "97495"
         },
         {
           "Name": "ETag",
-          "Value": "\"Vv50r0PMKFBzklwmJ8emZv8HOjj3J2x7yfi3daTEHcw=\""
+          "Value": "\"ia4dxh+Tbwtu6ysBuaa/+FbGsWc6v64pBWbj2hMVAas=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 14:58:54 GMT"
+          "Value": "Wed, 19 Nov 2025 20:40:58 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -17238,19 +17238,19 @@
         },
         {
           "Name": "ETag",
-          "Value": "W/\"bJ+PqP9Tgs2RZriQ+1BuCHUQ3mHdTjWuiZpJcJZPRH0=\""
+          "Value": "W/\"Q1GN3YxBntK0qEW8DlfuWMMRh8rU81JjsgyfuwsGL60=\""
         }
       ],
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-bJ+PqP9Tgs2RZriQ+1BuCHUQ3mHdTjWuiZpJcJZPRH0="
+          "Value": "sha256-Q1GN3YxBntK0qEW8DlfuWMMRh8rU81JjsgyfuwsGL60="
         }
       ]
     },
     {
       "Route": "_framework/Rock Rivals Client.wasm.gz",
-      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\yzbldzkfhs-cqqxz2xcuy.gz",
+      "AssetFile": "D:\\ActiveProjs\\Rock-Rivals\\Rock Rivals Client\\obj\\Debug\\net8.0\\compressed\\yzbldzkfhs-pt94s2kewm.gz",
       "Selectors": [],
       "ResponseHeaders": [
         {
@@ -17259,7 +17259,7 @@
         },
         {
           "Name": "Content-Length",
-          "Value": "97030"
+          "Value": "97495"
         },
         {
           "Name": "Content-Type",
@@ -17267,11 +17267,11 @@
         },
         {
           "Name": "ETag",
-          "Value": "\"Vv50r0PMKFBzklwmJ8emZv8HOjj3J2x7yfi3daTEHcw=\""
+          "Value": "\"ia4dxh+Tbwtu6ysBuaa/+FbGsWc6v64pBWbj2hMVAas=\""
         },
         {
           "Name": "Last-Modified",
-          "Value": "Wed, 19 Nov 2025 14:58:54 GMT"
+          "Value": "Wed, 19 Nov 2025 20:40:58 GMT"
         },
         {
           "Name": "Cache-Control",
@@ -17289,7 +17289,7 @@
       "EndpointProperties": [
         {
           "Name": "integrity",
-          "Value": "sha256-Vv50r0PMKFBzklwmJ8emZv8HOjj3J2x7yfi3daTEHcw="
+          "Value": "sha256-ia4dxh+Tbwtu6ysBuaa/+FbGsWc6v64pBWbj2hMVAas="
         }
       ]
     },

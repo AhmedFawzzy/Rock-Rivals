@@ -62,8 +62,8 @@ public class PlayerController : ControllerBase
                     questionsAnswered = Convert.ToInt32(gameData["questions_answered"]),
                     correctAnswers = Convert.ToInt32(gameData["correct_answers"]),
                     isCurrentTurn = Convert.ToBoolean(gameData["is_current_turn"]),
-                    joinedDate = gameData["joined_date"] as DateTime?,
-                    leftDate = gameData["left_date"] as DateTime?
+                    joinedDate = gameData["joined_date_utc"] as DateTime?,
+                    leftDate = gameData["left_date_utc"] as DateTime?
                 }
             };
 
@@ -175,8 +175,8 @@ public class PlayerController : ControllerBase
                     questionsAnswered = Convert.ToInt32(gameData["questions_answered"]),
                     correctAnswers = Convert.ToInt32(gameData["correct_answers"]),
                     isCurrentTurn = Convert.ToBoolean(gameData["is_current_turn"]),
-                    joinedDate = gameData["joined_date"] as DateTime?,
-                    leftDate = gameData["left_date"] as DateTime?
+                    joinedDate = gameData["joined_date_utc"] as DateTime?,
+                    leftDate = gameData["left_date_utc"] as DateTime?
                 }
             };
 

@@ -16,12 +16,14 @@ namespace Rock_Rivals_Client.Services;
 public class GameHubService : IAsyncDisposable
 {
     private HubConnection? _hubConnection;
-    private readonly string _hubUrl = "https://4fb4599d5e72.ngrok-free.app/gamehub"; // Backend URL
+    private readonly string _hubUrl = "https://karegiver-vms.runasp.net/gamehub"; // Backend URL
     private readonly IJSRuntime _jsRuntime;
     private readonly AuthService _authService;
     private bool _isReconnecting = false;
     private int _reconnectAttempts = 0;
     private const int MAX_RECONNECT_ATTEMPTS = 5;
+    private bool _serverHandledReconnection = false; // Flag to track if server's OnConnectedAsync already handled reconnection
+    private DateTime? _reconnectionStartTime = null; // Track when reconnection process started
 
     // Events
     public event Action<bool>? ConnectionStateChanged; // true = connected, false = disconnected
@@ -54,9 +56,6 @@ public class GameHubService : IAsyncDisposable
     public event Action<object>? GameEnded;
     public event Action<object>? GameCancelled;
     
-    // Game state restoration event - fires when a player reconnects and receives full game state
-    public event Action<object>? GameStateRestored;
-    
     // Auto-start timer event - fires when timer countdown updates (for UI display)
     public event Action<int>? AutoStartTimerUpdated; // Remaining seconds
     public event Action? AutoStartTimerExpired; // Fires when timer reaches 0
@@ -71,6 +70,10 @@ public class GameHubService : IAsyncDisposable
     private System.Timers.Timer? _autoStartTimer;
     private int _autoStartRemainingSeconds = 0;
     private string? _autoStartGameCode;
+    
+    // Heartbeat timer to keep connection alive and detect disconnections faster
+    private System.Timers.Timer? _heartbeatTimer;
+    private const int HEARTBEAT_INTERVAL_SECONDS = 8; // Send heartbeat every 8 seconds
 
     public GameHubService(IJSRuntime jsRuntime, AuthService authService)
     {
@@ -89,27 +92,45 @@ public class GameHubService : IAsyncDisposable
                     options.AccessTokenProvider = () => Task.FromResult(_authService.Token);
                 }
             })
-            .WithAutomaticReconnect(new[] { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30) });
+            // Optimized reconnect intervals: more aggressive for faster reconnection
+            // Immediate, then 0.5s, 1s, 2s, 3s (max 5 attempts before giving up)
+            .WithAutomaticReconnect(new[] { TimeSpan.Zero, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3) });
 
         _hubConnection = hubConnectionBuilder.Build();
 
         // Enhanced connection state handlers
         _hubConnection.Closed += async (error) =>
         {
-            Console.WriteLine($"Connection closed: {error?.Message}");
+            var disconnectTime = DateTime.UtcNow;
+            Console.WriteLine($"[{disconnectTime:HH:mm:ss.fff}] Connection closed: {error?.Message}");
             _isReconnecting = false;
             ConnectionStateChanged?.Invoke(false);
+            
+            // Stop heartbeat timer
+            StopHeartbeatTimer();
             
             // If we have game state, save it to local storage
             if (CurrentPlayer != null && CurrentGameRoom != null)
             {
                 await SaveGameStateToStorage();
             }
+            
+            // Immediately attempt manual reconnect (no delay)
+            // This handles cases where connection closes gracefully but we still want to reconnect
+            if (_hubConnection?.State == HubConnectionState.Disconnected)
+            {
+                Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] Connection is disconnected, attempting immediate manual reconnect...");
+                _ = Task.Run(async () =>
+                {
+                    await TryReconnectAsync();
+                });
+            }
         };
 
         _hubConnection.Reconnecting += (error) =>
         {
-            Console.WriteLine($"Connection reconnecting: {error?.Message}");
+            var reconnectStartTime = DateTime.UtcNow;
+            Console.WriteLine($"[{reconnectStartTime:HH:mm:ss.fff}] Connection reconnecting (attempt {_reconnectAttempts + 1}): {error?.Message}");
             _isReconnecting = true;
             _reconnectAttempts++;
             ConnectionStateChanged?.Invoke(false);
@@ -118,14 +139,24 @@ public class GameHubService : IAsyncDisposable
 
         _hubConnection.Reconnected += async (connectionId) =>
         {
-            Console.WriteLine($"Connection reconnected: {connectionId}");
+            var reconnectTime = DateTime.UtcNow;
+            Console.WriteLine($"[{reconnectTime:HH:mm:ss.fff}] Connection reconnected: {connectionId} (after {_reconnectAttempts} attempts)");
             _isReconnecting = false;
             _reconnectAttempts = 0;
             ConnectionStateChanged?.Invoke(true);
             
+            // Restart heartbeat timer
+            StartHeartbeatTimer();
+            
             // Try to restore game state and rejoin
             await HandleReconnection();
         };
+        
+        // Register Pong handler for heartbeat response
+        _hubConnection.On("Pong", () =>
+        {
+            Console.WriteLine("Heartbeat response received (Pong)");
+        });
 
         // Register event handlers
         _hubConnection.On<object>("GameCreated", (data) =>
@@ -214,14 +245,25 @@ public class GameHubService : IAsyncDisposable
         {
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             var json = JsonSerializer.Serialize(data);
-            Console.WriteLine($"PlayerReconnected raw data: {json}");
+            Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] PlayerReconnected raw data: {json}");
             
             try
             {
                 var player = JsonSerializer.Deserialize<Player>(json, options);
                 if (player != null)
                 {
-                    Console.WriteLine($"PlayerReconnected event received: {player.Name} (ID: {player.Id})");
+                    // Check if this is the current player reconnecting
+                    bool isCurrentPlayer = CurrentPlayer != null && CurrentPlayer.Id == player.Id;
+                    
+                    Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] PlayerReconnected event received: {player.Name} (ID: {player.Id}), IsCurrentPlayer: {isCurrentPlayer}");
+                    
+                    // If this is the current player, server has already handled reconnection
+                    if (isCurrentPlayer)
+                    {
+                        _serverHandledReconnection = true;
+                        Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] Server already handled reconnection for current player, will skip JoinGame call");
+                    }
+                    
                     if (CurrentGameRoom != null)
                     {
                         // Update player in the game room if they already exist, otherwise add them
@@ -446,12 +488,26 @@ public class GameHubService : IAsyncDisposable
                 var player = JsonSerializer.Deserialize<Player>(json, options);
                 if (player != null)
                 {
-                    // Don't manually modify CurrentGameRoom here - let GameRoomUpdated handle state updates
-                    // GameRoomUpdated will be sent immediately after PlayerDisconnected with the correct player list
-                    // This ensures all clients see the same state and avoids race conditions
-                    Console.WriteLine($"GameHubService: Player {player.Name} disconnected. Waiting for GameRoomUpdated to sync state.");
+                    // Update player status to Disconnected instead of removing them
+                    // This allows them to remain visible in the UI with a disconnected indicator
+                    if (CurrentGameRoom != null)
+                    {
+                        var existingPlayer = CurrentGameRoom.Players.FirstOrDefault(p => p.Id == player.Id);
+                        if (existingPlayer != null)
+                        {
+                            // Update existing player's status
+                            existingPlayer.Status = player.Status; // Should be Disconnected
+                            Console.WriteLine($"GameHubService: Player {player.Name} marked as disconnected. Total players: {CurrentGameRoom.Players.Count}");
+                        }
+                        else
+                        {
+                            // Player not in list, add them (shouldn't happen but handle it)
+                            CurrentGameRoom.Players.Add(player);
+                            Console.WriteLine($"GameHubService: Player {player.Name} added to CurrentGameRoom as disconnected. Total players: {CurrentGameRoom.Players.Count}");
+                        }
+                    }
                     
-                    // Still invoke the event for UI notifications, but don't modify state
+                    // Invoke the event for UI notifications
                     PlayerDisconnected?.Invoke(player.Id);
                 }
             }
@@ -606,24 +662,6 @@ public class GameHubService : IAsyncDisposable
             }
         });
 
-        // Game state restoration event - received when a player reconnects to an in-progress game
-        _hubConnection.On<object>("GameStateRestored", (data) =>
-        {
-            var json = JsonSerializer.Serialize(data);
-            Console.WriteLine($"GameStateRestored raw data: {json}");
-            
-            try
-            {
-                Console.WriteLine("GameHubService: Game state restored for reconnecting player");
-                GameStateRestored?.Invoke(data);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error processing GameStateRestored data: {ex.Message}");
-                Console.WriteLine($"Raw data: {json}");
-            }
-        });
-
         // Auto-start timer event - received when all players have joined
         _hubConnection.On<object>("AutoStartTimerStarted", (data) =>
         {
@@ -691,12 +729,64 @@ public class GameHubService : IAsyncDisposable
         {
         await _hubConnection.StartAsync();
             Console.WriteLine($"Successfully connected to SignalR hub at {_hubUrl}");
+            
+            // Start heartbeat timer to keep connection alive
+            StartHeartbeatTimer();
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Failed to connect to SignalR hub: {ex.Message}");
             Error?.Invoke($"Connection failed: {ex.Message}");
             throw;
+        }
+    }
+    
+    /// <summary>
+    /// Starts the heartbeat timer to send periodic pings to the server.
+    /// This helps detect dead connections faster.
+    /// </summary>
+    private void StartHeartbeatTimer()
+    {
+        // Stop existing timer if any
+        StopHeartbeatTimer();
+        
+        _heartbeatTimer = new System.Timers.Timer(HEARTBEAT_INTERVAL_SECONDS * 1000);
+        _heartbeatTimer.Elapsed += async (sender, e) =>
+        {
+            if (_hubConnection?.State == HubConnectionState.Connected)
+            {
+                try
+                {
+                    await _hubConnection.SendAsync("Ping");
+                    Console.WriteLine("Heartbeat sent (Ping)");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error sending heartbeat: {ex.Message}");
+                }
+            }
+            else
+            {
+                // Connection is not connected, stop the timer
+                StopHeartbeatTimer();
+            }
+        };
+        _heartbeatTimer.AutoReset = true;
+        _heartbeatTimer.Start();
+        Console.WriteLine($"Heartbeat timer started (interval: {HEARTBEAT_INTERVAL_SECONDS} seconds)");
+    }
+    
+    /// <summary>
+    /// Stops the heartbeat timer.
+    /// </summary>
+    private void StopHeartbeatTimer()
+    {
+        if (_heartbeatTimer != null)
+        {
+            _heartbeatTimer.Stop();
+            _heartbeatTimer.Dispose();
+            _heartbeatTimer = null;
+            Console.WriteLine("Heartbeat timer stopped");
         }
     }
 
@@ -875,30 +965,140 @@ public class GameHubService : IAsyncDisposable
     {
         try
         {
-            Console.WriteLine("Handling reconnection...");
+            var handleStartTime = DateTime.UtcNow;
+            Console.WriteLine($"[{handleStartTime:HH:mm:ss.fff}] Handling reconnection...");
+            
+            // Reset the flag at the start of reconnection handling
+            _serverHandledReconnection = false;
+            _reconnectionStartTime = handleStartTime;
             
             // Try to load saved game state
             var hasGameState = await LoadGameStateFromStorage();
             
             if (hasGameState && CurrentPlayer != null && CurrentGameRoom != null)
             {
-                Console.WriteLine($"Attempting to rejoin game {CurrentGameRoom.Code} as {CurrentPlayer.Name}");
+                Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] Attempting to rejoin game {CurrentGameRoom.Code} as {CurrentPlayer.Name}");
                 
-                // Try to rejoin the game
-                await JoinGameAsync(CurrentGameRoom.Code, CurrentPlayer.Name);
+                // First, quickly rejoin the SignalR group for faster reconnection
+                if (_hubConnection?.State == HubConnectionState.Connected)
+                {
+                    try
+                    {
+                        await _hubConnection.SendAsync("JoinGameGroup", CurrentGameRoom.Code, CurrentPlayer.Id);
+                        Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] Quickly rejoined SignalR group for game {CurrentGameRoom.Code}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Error joining game group: {ex.Message}");
+                    }
+                }
                 
-                // Clear the stored state after successful rejoin attempt
-                await Task.Delay(2000); // Give time for rejoin to process
+                // Wait up to 500ms for PlayerReconnected event (server's OnConnectedAsync may have already handled it)
+                var waitStartTime = DateTime.UtcNow;
+                var timeout = TimeSpan.FromMilliseconds(500);
+                while (!_serverHandledReconnection && (DateTime.UtcNow - waitStartTime) < timeout)
+                {
+                    await Task.Delay(50); // Check every 50ms
+                }
+                
+                if (_serverHandledReconnection)
+                {
+                    var waitDuration = (DateTime.UtcNow - waitStartTime).TotalMilliseconds;
+                    Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] Server already handled reconnection (detected after {waitDuration:F0}ms), skipping JoinGame call");
+                }
+                else
+                {
+                    Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] Server did not handle reconnection, calling JoinGame...");
+                    // Server didn't handle reconnection, proceed with JoinGame
+                    await JoinGameAsync(CurrentGameRoom.Code, CurrentPlayer.Name);
+                }
+                
+                // Clear the stored state immediately (no delay)
                 await ClearGameStateFromStorage();
+                
+                var totalDuration = (DateTime.UtcNow - handleStartTime).TotalMilliseconds;
+                Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] Reconnection handling completed in {totalDuration:F0}ms");
             }
             else
             {
-                Console.WriteLine("No valid game state found for reconnection");
+                Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] No valid game state found for reconnection");
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error during reconnection: {ex.Message}");
+            Console.WriteLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] Error during reconnection: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Manually attempts to reconnect to the SignalR hub.
+    /// This is faster than waiting for automatic reconnect.
+    /// </summary>
+    public async Task TryReconnectAsync()
+    {
+        if (_hubConnection == null)
+        {
+            Console.WriteLine("Hub connection is null, cannot reconnect");
+            return;
+        }
+
+        if (_hubConnection.State == HubConnectionState.Connected)
+        {
+            Console.WriteLine("Already connected, no need to reconnect");
+            return;
+        }
+
+        try
+        {
+            Console.WriteLine($"Attempting manual reconnect. Current state: {_hubConnection.State}");
+            _isReconnecting = true;
+            ConnectionStateChanged?.Invoke(false);
+
+            // Stop the connection if it's in a bad state
+            if (_hubConnection.State != HubConnectionState.Disconnected)
+            {
+                await _hubConnection.StopAsync();
+                // No delay - restart immediately for faster reconnection
+            }
+
+            // Start the connection
+            var connectStartTime = DateTime.UtcNow;
+            Console.WriteLine($"[{connectStartTime:HH:mm:ss.fff}] Starting connection...");
+            await _hubConnection.StartAsync();
+            var connectEndTime = DateTime.UtcNow;
+            var connectDuration = (connectEndTime - connectStartTime).TotalMilliseconds;
+            Console.WriteLine($"[{connectEndTime:HH:mm:ss.fff}] Connection established in {connectDuration:F0}ms");
+            
+            Console.WriteLine("Manual reconnect successful!");
+            _isReconnecting = false;
+            _reconnectAttempts = 0;
+            ConnectionStateChanged?.Invoke(true);
+            
+            // Restart heartbeat timer
+            StartHeartbeatTimer();
+            
+            // Handle reconnection (rejoin game if needed)
+            await HandleReconnection();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Manual reconnect failed: {ex.Message}");
+            _isReconnecting = false;
+            ConnectionStateChanged?.Invoke(false);
+            
+            // If manual reconnect fails, let automatic reconnect handle it
+            // But trigger it faster by stopping and restarting
+            try
+            {
+                if (_hubConnection.State != HubConnectionState.Disconnected)
+                {
+                    await _hubConnection.StopAsync();
+                }
+            }
+            catch
+            {
+                // Ignore errors when stopping
+            }
         }
     }
 
@@ -1046,8 +1246,9 @@ public class GameHubService : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        // Stop auto-start timer before disposing
+        // Stop timers before disposing
         StopAutoStartTimer();
+        StopHeartbeatTimer();
         
         if (_hubConnection is not null)
         {

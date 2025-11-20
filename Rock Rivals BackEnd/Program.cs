@@ -93,8 +93,26 @@ builder.Services.AddAuthentication(options =>
     options.Scope.Add("profile");
 });
 
-// Add SignalR
-builder.Services.AddSignalR();
+// Add SignalR with connection timeout and keep-alive configuration
+builder.Services.AddSignalR(options =>
+{
+    // Enable detailed error messages
+    options.EnableDetailedErrors = true;
+    
+    // Configure keep-alive interval (server sends ping to clients)
+    // Default is 15 seconds, reducing to 5 seconds for faster detection
+    options.KeepAliveInterval = TimeSpan.FromSeconds(5);
+    
+    // Configure client timeout interval (how long server waits for client response)
+    // Default is 30 seconds, reducing to 10 seconds for faster detection
+    options.ClientTimeoutInterval = TimeSpan.FromSeconds(10);
+    
+    // Configure handshake timeout (time to establish connection)
+    options.HandshakeTimeout = TimeSpan.FromSeconds(10);
+    
+    // Maximum message size (32KB default, keeping it)
+    options.MaximumReceiveMessageSize = 32 * 1024;
+});
 
 // Configure CORS for client communication
 builder.Services.AddCors(options =>
@@ -130,6 +148,9 @@ builder.Services.AddSingleton<IGameStateLogger, GameStateLogger>();
 
 // Register startup sync service
 builder.Services.AddHostedService<StartupSyncService>();
+
+// Register connection monitor service to detect dead connections
+builder.Services.AddHostedService<ConnectionMonitorService>();
 
 // Configure Hangfire
 builder.Services.AddHangfire(configuration => configuration

@@ -99,7 +99,71 @@ public class GameHub : Hub
 
     public override async Task OnConnectedAsync()
     {
-        _logger.LogInformation($"Client connected: {Context.ConnectionId}");
+        var connectStartTime = DateTime.UtcNow;
+        _logger.LogInformation($"[{connectStartTime:HH:mm:ss.fff}] Client connected: {Context.ConnectionId}");
+        
+        // Try to find existing player by user ID
+        var userId = Context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        Models.Game.Player? existingPlayer = null;
+        
+        if (!string.IsNullOrEmpty(userId))
+        {
+            // Search all players for this user ID
+            var allPlayers = _storage.GetAllPlayers();
+            existingPlayer = allPlayers.FirstOrDefault(p => 
+                p.UserId == userId && 
+                !string.IsNullOrEmpty(p.GameRoomId) &&
+                p.Status == PlayerStatus.Disconnected);
+            
+            if (existingPlayer != null)
+            {
+                var playerFoundTime = DateTime.UtcNow;
+                _logger.LogInformation($"[{playerFoundTime:HH:mm:ss.fff}] Found disconnected player {existingPlayer.Name} (ID: {existingPlayer.Id}) in game {existingPlayer.GameRoomId}");
+                
+                // Update connection and status
+                existingPlayer.ConnectionId = Context.ConnectionId;
+                existingPlayer.Status = PlayerStatus.Active;
+                existingPlayer.LastActivity = DateTime.UtcNow;
+                _storage.UpdatePlayer(existingPlayer);
+                
+                // Rejoin SignalR group
+                await Groups.AddToGroupAsync(Context.ConnectionId, existingPlayer.GameRoomId);
+                
+                // Small delay to ensure group membership is established before sending events
+                await Task.Delay(50);
+                
+                // Get game room
+                var gameRoom = await _gameService.GetGameStatusAsync(existingPlayer.GameRoomId);
+                if (gameRoom != null)
+                {
+                    // Send PlayerReconnected event IMMEDIATELY (before any heavy operations)
+                    var playerReconnectedTime = DateTime.UtcNow;
+                    await Clients.Group(existingPlayer.GameRoomId).SendAsync("PlayerReconnected", existingPlayer);
+                    _logger.LogInformation($"[{playerReconnectedTime:HH:mm:ss.fff}] Sent PlayerReconnected event for {existingPlayer.Name} in game {existingPlayer.GameRoomId} ({(playerReconnectedTime - connectStartTime).TotalMilliseconds:F0}ms after connection)");
+                    
+                    // Run heavy operations in parallel for faster response
+                    var gameRoomDtoTask = MapToGameRoomDtoAsync(gameRoom);
+                    var currentPlayerTask = _gameService.GetCurrentPlayerAsync(existingPlayer.GameRoomId);
+                    var categoriesTask = GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, existingPlayer.GameRoomId);
+                    
+                    // Wait for all parallel operations to complete
+                    await Task.WhenAll(gameRoomDtoTask, currentPlayerTask, categoriesTask);
+                    
+                    // Send updated game room to everyone
+                    await Clients.Group(existingPlayer.GameRoomId).SendAsync("GameRoomUpdated", new
+                    {
+                        GameRoom = await gameRoomDtoTask,
+                        CurrentPlayer = await currentPlayerTask,
+                        CategoriesWithQuestions = await categoriesTask
+                    });
+                    
+                    var completeTime = DateTime.UtcNow;
+                    var totalDuration = (completeTime - connectStartTime).TotalMilliseconds;
+                    _logger.LogInformation($"[{completeTime:HH:mm:ss.fff}] Auto-reconnection complete for {existingPlayer.Name} in {totalDuration:F0}ms");
+                }
+            }
+        }
+        
         await base.OnConnectedAsync();
     }
 
@@ -108,46 +172,27 @@ public class GameHub : Hub
         _logger.LogInformation($"=== DISCONNECTION DETECTED ===");
         _logger.LogInformation($"Connection ID: {Context.ConnectionId}");
         _logger.LogInformation($"Exception: {exception?.Message ?? "None"}");
-        _logger.LogInformation($"Exception Type: {exception?.GetType().Name ?? "None"}");
-        
-        var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
+            _logger.LogInformation($"Exception Type: {exception?.GetType().Name ?? "None"}");
+            
+            var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
         if (player != null)
         {
-            _logger.LogInformation($"Found player: {player.Name} (ID: {player.Id}) in game: {player.GameRoomId}");
-            _logger.LogInformation($"Player status: {player.Status}");
-            _logger.LogInformation($"Player last activity: {player.LastActivity}");
-            
-            // Store player info before handling disconnection (in case player is removed)
-            var gameCode = player.GameRoomId;
-            var playerId = player.Id;
-            var playerName = player.Name;
-            
-            // Log player disconnection
-            if (!string.IsNullOrEmpty(gameCode))
-            {
-                await _gameStateLogger.LogPlayerDisconnectedAsync(gameCode, player, exception?.Message ?? "Connection lost");
-            }
-            
-            // Remove player from SignalR group first
-            if (!string.IsNullOrEmpty(gameCode))
-            {
-                await Groups.RemoveFromGroupAsync(Context.ConnectionId, gameCode);
-            }
-            
-            // Use the new game state service to handle disconnection
-            // This will remove the player and send PlayerDisconnected event to all clients
-            if (!string.IsNullOrEmpty(gameCode))
-            {
-                await _gameStateService.HandlePlayerDisconnection(gameCode, playerId);
-            }
-            
-            _logger.LogInformation($"Disconnection handling completed for player {playerName}");
+                _logger.LogInformation($"Found player: {player.Name} (ID: {player.Id}) in game: {player.GameRoomId}");
+                _logger.LogInformation($"Player status: {player.Status}");
+                _logger.LogInformation($"Player last activity: {player.LastActivity}");
+                
+                // Log player disconnection
+                await _gameStateLogger.LogPlayerDisconnectedAsync(player.GameRoomId, player, exception?.Message ?? "Connection lost");
+                
+                // Use the new game state service to handle disconnection
+                await _gameStateService.HandlePlayerDisconnection(player.GameRoomId, player.Id);
+                _logger.LogInformation($"Disconnection handling completed for player {player.Name}");
         }
         else
         {
             _logger.LogWarning($"No player found for connection ID: {Context.ConnectionId}");
-            _logger.LogInformation($"Total players in storage: {_storage.GetAllPlayers().Count}");
-            _logger.LogInformation($"Players with connection IDs: {string.Join(", ", _storage.GetAllPlayers().Where(p => !string.IsNullOrEmpty(p.ConnectionId)).Select(p => $"{p.Name}({p.ConnectionId})"))}");
+                _logger.LogInformation($"Total players in storage: {_storage.GetAllPlayers().Count}");
+                _logger.LogInformation($"Players with connection IDs: {string.Join(", ", _storage.GetAllPlayers().Where(p => !string.IsNullOrEmpty(p.ConnectionId)).Select(p => $"{p.Name}({p.ConnectionId})"))}");
         }
         
         _logger.LogInformation($"=== END DISCONNECTION LOG ===");
@@ -174,6 +219,32 @@ public class GameHub : Hub
     public async Task LeaveGameGroup(string gameCode)
     {
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, gameCode);
+    }
+
+    // Heartbeat method for clients to send periodic pings
+    // This helps detect dead connections faster
+    public async Task Ping()
+    {
+        try
+        {
+            var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
+            if (player != null)
+            {
+                // Update player's last activity timestamp
+                player.LastActivity = DateTime.UtcNow;
+                _storage.UpdatePlayer(player);
+                
+                // Log heartbeat (can be removed in production for performance)
+                _logger.LogDebug($"Heartbeat received from player {player.Name} (Connection: {Context.ConnectionId})");
+            }
+            
+            // Send response back to confirm connection is alive
+            await Clients.Caller.SendAsync("Pong");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error processing heartbeat from connection {Context.ConnectionId}");
+        }
     }
 
     // Game Flow Methods
@@ -277,6 +348,118 @@ public class GameHub : Hub
             // Get the authenticated user ID from the JWT token
             var userId = Context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             
+            // First, check if a player with this userId already exists in the game
+            Models.Game.Player? existingPlayer = null;
+            if (!string.IsNullOrEmpty(userId))
+            {
+                var gameRoomCheck = await _gameService.GetGameStatusAsync(gameCode);
+                if (gameRoomCheck != null)
+                {
+                    existingPlayer = gameRoomCheck.Players.FirstOrDefault(p => p.UserId == userId);
+                    if (existingPlayer != null)
+                    {
+                        _logger.LogInformation($"Found existing player {existingPlayer.Name} (ID: {existingPlayer.Id}) with userId {userId} in game {gameCode}");
+                        
+                        // Update connection and status
+                        existingPlayer.ConnectionId = Context.ConnectionId;
+                        if (existingPlayer.Status == PlayerStatus.Disconnected)
+                        {
+                            existingPlayer.Status = PlayerStatus.Active;
+                            _logger.LogInformation($"Restoring disconnected player {existingPlayer.Name} to Active status");
+                        }
+                        existingPlayer.LastActivity = DateTime.UtcNow;
+                        _storage.UpdatePlayer(existingPlayer);
+                        
+                        // Rejoin SignalR group
+                        await Groups.AddToGroupAsync(Context.ConnectionId, gameCode);
+                        
+                        // Get updated game room
+                        var existingGameRoom = await _gameService.GetGameStatusAsync(gameCode);
+                        if (existingGameRoom != null)
+                        {
+                            // Notify all players about reconnection
+                            await Clients.Group(gameCode).SendAsync("PlayerReconnected", existingPlayer);
+                            _logger.LogInformation($"Sent PlayerReconnected event for existing player {existingPlayer.Name} in game {gameCode}");
+                            
+                            // Send updated game room to everyone
+                            var existingGameRoomDto = await MapToGameRoomDtoAsync(existingGameRoom);
+                            var existingCurrentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+                            var existingCategoriesWithQuestions = await GetCategoriesWithQuestionsAsync(existingGameRoom.SelectedCategories, gameCode);
+                            
+                            await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
+                            {
+                                GameRoom = existingGameRoomDto,
+                                CurrentPlayer = existingCurrentPlayer,
+                                CategoriesWithQuestions = existingCategoriesWithQuestions
+                            });
+                            
+                            // Send current game state to the reconnected player
+                            if (existingGameRoom.Status == GameStatus.InProgress)
+                            {
+                                var currentPhase = existingGameRoom.GameState.CurrentPhase.ToString();
+                                object? activeQuestion = null;
+
+                                if (existingGameRoom.GameState.CurrentQuestionId.HasValue && 
+                                    existingGameRoom.GameState.CurrentPhase == TurnPhase.AnsweringQuestion)
+                                {
+                                    var question = _questionService.GetQuestionById(existingGameRoom.GameState.CurrentQuestionId.Value);
+                                    if (question != null)
+                                    {
+                                        activeQuestion = new
+                                        {
+                                            Id = question.Id,
+                                            CategoryId = question.CategoryId,
+                                            Question = question.Question,
+                                            Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
+                                            CorrectAnswerIndex = question.CorrectAnswerIndex,
+                                            Points = question.Points,
+                                            IsUsed = true
+                                        };
+                                    }
+                                }
+
+                                await Clients.Caller.SendAsync("GameJoined", new
+                                {
+                                    Player = existingPlayer,
+                                    GameRoom = existingGameRoomDto,
+                                    CurrentPhase = currentPhase,
+                                    ActiveQuestion = activeQuestion
+                                });
+                                
+                                // Send current turn information
+                                var turnPlayer = existingGameRoom.Players.FirstOrDefault(p => p.Id == existingGameRoom.GameState.CurrentPlayerId);
+                                await Clients.Caller.SendAsync("TurnStarted", new
+                                {
+                                    CurrentPlayerId = existingGameRoom.GameState.CurrentPlayerId,
+                                    CurrentPlayerName = turnPlayer?.Name ?? "",
+                                    TimeLimit = QuestionSelectionDuration,
+                                    Duration = QuestionSelectionDuration,
+                                    Phase = existingGameRoom.GameState.CurrentPhase.ToString(),
+                                    PlayerContinues = false
+                                });
+                                
+                                if (activeQuestion != null)
+                                {
+                                    await Clients.Caller.SendAsync("QuestionSelected", activeQuestion);
+                                }
+                            }
+                            else
+                            {
+                                await Clients.Caller.SendAsync("GameJoined", new
+                                {
+                                    Player = existingPlayer,
+                                    GameRoom = existingGameRoomDto
+                                });
+                            }
+                            
+                            _logger.LogInformation($"Reconnection complete for existing player {existingPlayer.Name} in game {gameCode}");
+                            return; // Exit early - player already exists and has been restored
+                        }
+                    }
+                }
+            }
+            
+            // If no existing player found, proceed with normal join flow
             // Check if game is available for joining (including grace period check)
             var isAvailable = await _gameService.IsGameAvailableForJoiningAsync(gameCode);
             _logger.LogInformation($"JoinGame: Game {gameCode} availability check result: {isAvailable}");
@@ -310,15 +493,35 @@ public class GameHub : Hub
                         
             _logger.LogInformation($"Player {newPlayer.Name} (ID: {newPlayer.Id}) joined game {gameCode}");
 
-            // Log player join
-            await _gameStateLogger.LogPlayerJoinedAsync(gameRoom, newPlayer);
+            // Determine if this is a reconnection (game is in progress) or a new join (game is waiting)
+            bool isReconnection = gameRoom.Status == GameStatus.InProgress;
+            
+            if (isReconnection)
+            {
+                _logger.LogInformation($"Player {newPlayer.Name} is reconnecting to in-progress game {gameCode}");
+                // Log player reconnection
+                await _gameStateLogger.LogPlayerJoinedAsync(gameRoom, newPlayer);
+            }
+            else
+            {
+                // Log player join
+                await _gameStateLogger.LogPlayerJoinedAsync(gameRoom, newPlayer);
+            }
 
             // Convert to DTO to include full category objects
             var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
 
-            // Notify all players about the new player and send updated game room
-            _logger.LogInformation($"Sending PlayerJoined event to group {gameCode} for player {newPlayer.Name}");
-            await Clients.Group(gameCode).SendAsync("PlayerJoined", newPlayer);
+            // Notify all players about the player joining/reconnecting
+            if (isReconnection)
+            {
+                _logger.LogInformation($"Sending PlayerReconnected event to group {gameCode} for player {newPlayer.Name}");
+                await Clients.Group(gameCode).SendAsync("PlayerReconnected", newPlayer);
+            }
+            else
+            {
+                _logger.LogInformation($"Sending PlayerJoined event to group {gameCode} for player {newPlayer.Name}");
+                await Clients.Group(gameCode).SendAsync("PlayerJoined", newPlayer);
+            }
                         
             // Send updated game room to all players (including the new player)
             var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
@@ -436,68 +639,32 @@ public class GameHub : Hub
                 await Clients.Caller.SendAsync("GameJoined", gameJoinedData);
             }
 
-            // If the game is in progress, send comprehensive current turn information to the rejoining player
+            // If the game is in progress, send current turn information to the rejoining player
             if (gameRoom.Status == GameStatus.InProgress)
             {
-                _logger.LogInformation($"Sending comprehensive game state to rejoining player {newPlayer.Name}");
+                _logger.LogInformation($"Sending current turn state to rejoining player {newPlayer.Name}");
                 
                 // Get the current player for the turn
                 var turnPlayer = gameRoom.Players.FirstOrDefault(p => p.Id == gameRoom.GameState.CurrentPlayerId);
                 
-                // Calculate remaining time based on when the phase started
-                var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
-                var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
-                int remainingSeconds = 0;
-                int totalDuration = 0;
-                
-                if (gameRoom.GameState.CurrentGameStateId == selectingQuestionStateId)
-                {
-                    totalDuration = QuestionSelectionDuration;
-                    var elapsed = (DateTime.UtcNow - gameRoom.GameState.TurnStartTime).TotalSeconds;
-                    remainingSeconds = Math.Max(0, totalDuration - (int)elapsed);
-                }
-                else if (gameRoom.GameState.CurrentGameStateId == answeringQuestionStateId && 
-                         gameRoom.GameState.QuestionStartTime != default)
-                {
-                    totalDuration = AnswerPhaseDuration;
-                    var elapsed = (DateTime.UtcNow - gameRoom.GameState.QuestionStartTime).TotalSeconds;
-                    remainingSeconds = Math.Max(0, totalDuration - (int)elapsed);
-                }
-                else
-                {
-                    // Default duration if we can't calculate
-                    totalDuration = QuestionSelectionDuration;
-                    remainingSeconds = totalDuration;
-                }
-                
-                // Send current turn information with calculated remaining duration
+                // Send current turn information with duration (client handles countdown)
                 await Clients.Caller.SendAsync("TurnStarted", new
                 {
                     CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
                     CurrentPlayerName = turnPlayer?.Name ?? "",
-                    TimeLimit = totalDuration,
-                    Duration = remainingSeconds, // Remaining seconds for client timer
-                    Phase = gameRoom.GameState.CurrentPhase?.ToString() ?? "SelectingQuestion",
+                    TimeLimit = QuestionSelectionDuration,
+                    Duration = QuestionSelectionDuration, // Duration in seconds for client timer
+                    Phase = gameRoom.GameState.CurrentPhase.ToString(),
                     PlayerContinues = false
                 });
 
-                // If there's an active question, send it with additional context
+                // If there's an active question, send it too
                 if (gameRoom.GameState.CurrentQuestionId.HasValue && 
-                    gameRoom.GameState.CurrentGameStateId == answeringQuestionStateId)
+                    gameRoom.GameState.CurrentPhase == TurnPhase.AnsweringQuestion)
                 {
                     var question = _questionService.GetQuestionById(gameRoom.GameState.CurrentQuestionId.Value);
                     if (question != null)
                     {
-                        // Get list of players who have already answered
-                        var playersAnswered = gameRoom.GameState.PlayersAnswered
-                            .Select(pid => gameRoom.Players.FirstOrDefault(p => p.Id == pid))
-                            .Where(p => p != null)
-                            .Select(p => new { PlayerId = p!.Id, PlayerName = p.Name })
-                            .ToList();
-                        
-                        // Check if the rejoining player has already answered (unlikely since they're new, but check anyway)
-                        var hasRejoiningPlayerAnswered = gameRoom.GameState.PlayersAnswered.Contains(newPlayer.Id);
-                        
                         var questionForClients = new
                         {
                             Id = question.Id,
@@ -506,39 +673,12 @@ public class GameHub : Hub
                             Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
                             CorrectAnswerIndex = question.CorrectAnswerIndex,
                             Points = question.Points,
-                            IsUsed = true, // Question is being used now
-                            CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-                            Duration = remainingSeconds, // Remaining time to answer
-                            PlayersAnswered = playersAnswered, // Who has already answered
-                            HasPlayerAnswered = hasRejoiningPlayerAnswered // Whether this player has answered
+                            IsUsed = true // Question is being used now
                         };
 
                         await Clients.Caller.SendAsync("QuestionSelected", questionForClients);
                     }
                 }
-                
-                // Send additional game state information for reconnecting players
-                await Clients.Caller.SendAsync("GameStateRestored", new
-                {
-                    GameCode = gameCode,
-                    CurrentPhase = gameRoom.GameState.CurrentPhase?.ToString() ?? "SelectingQuestion",
-                    CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
-                    CurrentPlayerName = turnPlayer?.Name ?? "",
-                    PlayersAnsweredCount = gameRoom.GameState.PlayersAnswered.Count,
-                    TotalPlayers = gameRoom.Players.Count,
-                    QuestionInProgress = gameRoom.GameState.CurrentQuestionId.HasValue,
-                    AllPlayerScores = gameRoom.Players.Select(p => new
-                    {
-                        PlayerId = p.Id,
-                        PlayerName = p.Name,
-                        Score = p.Score,
-                        IsCreator = p.IsCreator
-                    }).ToList(),
-                    QuestionsUsed = gameRoom.UsedQuestionIds.Count,
-                    ReconnectedAt = DateTime.UtcNow
-                });
-                
-                _logger.LogInformation($"Sent comprehensive game state to rejoining player {newPlayer.Name}");
             }
         }
         catch (Exception ex)
@@ -1111,11 +1251,33 @@ public class GameHub : Hub
                 return;
             }
 
-            // Verify this player is the current player
+            // Determine which player's timeout to process
+            // If the calling player is not the current player, process timeout for the current player instead
+            // This allows any player to trigger timeout advancement when the current player's timer expires
+            string playerIdToProcess;
             if (gameRoom.GameState.CurrentPlayerId != player.Id)
             {
-                _logger.LogWarning($"Player {player.Name} tried to notify timeout but is not the current player (Current: {gameRoom.GameState.CurrentPlayerId}, Player: {player.Id})");
-                return;
+                // Calling player is not the current player - process timeout for the current player
+                if (string.IsNullOrEmpty(gameRoom.GameState.CurrentPlayerId))
+                {
+                    _logger.LogWarning($"Player {player.Name} tried to notify timeout but there is no current player in game {gameCode}");
+                    return;
+                }
+                
+                var currentPlayer = gameRoom.Players.FirstOrDefault(p => p.Id == gameRoom.GameState.CurrentPlayerId);
+                if (currentPlayer == null)
+                {
+                    _logger.LogWarning($"Player {player.Name} tried to notify timeout but current player {gameRoom.GameState.CurrentPlayerId} not found in game {gameCode}");
+                    return;
+                }
+                
+                playerIdToProcess = currentPlayer.Id;
+                _logger.LogInformation($"Player {player.Name} notified timeout, but current player is {currentPlayer.Name}. Processing timeout for current player instead.");
+            }
+            else
+            {
+                // Calling player is the current player - process their timeout normally
+                playerIdToProcess = player.Id;
             }
 
             // Determine timeout type based on current game state
@@ -1142,18 +1304,25 @@ public class GameHub : Hub
                 return;
             }
 
-            _logger.LogInformation($"Player {player.Name} notified {timeoutType} timeout for themselves (StateId: {currentStateId})");
+            var playerToProcess = gameRoom.Players.FirstOrDefault(p => p.Id == playerIdToProcess);
+            if (playerToProcess == null)
+            {
+                _logger.LogWarning($"Player {playerIdToProcess} not found in game {gameCode} for timeout processing");
+                return;
+            }
+
+            _logger.LogInformation($"Processing {timeoutType} timeout for player {playerToProcess.Name} (ID: {playerIdToProcess}) in game {gameCode}");
 
             // Handle timeout based on determined type
             if (timeoutType == "QuestionSelection")
             {
                 // Use game state service to handle question selection timeout
-                await _gameStateService.HandleQuestionSelectionTimeout(gameCode, player.Id);
+                await _gameStateService.HandleQuestionSelectionTimeout(gameCode, playerIdToProcess);
             }
             else if (timeoutType == "Answer")
             {
                 // Use game state service to handle answer timeout
-                await _gameStateService.ProcessTimeoutAsIncorrectAnswer(gameCode, player.Id);
+                await _gameStateService.ProcessTimeoutAsIncorrectAnswer(gameCode, playerIdToProcess);
             }
         }
         catch (Exception ex)

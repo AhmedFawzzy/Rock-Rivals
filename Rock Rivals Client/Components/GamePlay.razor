@@ -35,7 +35,7 @@
             </div>
             <div class="mt-2">
                 <small class="text-muted">Scores:</small>
-                @foreach (var player in GameRoom.Players.OrderByDescending(p => p.Score).Take(3))
+                @foreach (var player in GameRoom.Players.Where(p => p.Status != PlayerStatus.Disconnected).OrderByDescending(p => p.Score).Take(3))
                 {
                     <span class="badge @(player.Id == CurrentPlayer?.Id ? "bg-primary" : "bg-secondary") me-1">
                         @player.Name: @player.Score
@@ -221,7 +221,12 @@
                             </div>
                 <div class="card-body">
                                 @{
-                                    var sortedPlayers = GameRoom.Players.OrderByDescending(p => p.Score).ThenBy(p => p.JoinOrder).ToList();
+                                    // Filter out disconnected players from final rankings
+                                    var sortedPlayers = GameRoom.Players
+                                        .Where(p => p.Status != PlayerStatus.Disconnected)
+                                        .OrderByDescending(p => p.Score)
+                                        .ThenBy(p => p.JoinOrder)
+                                        .ToList();
                                     var highestScore = sortedPlayers.FirstOrDefault()?.Score ?? 0;
                                     var winners = sortedPlayers.Where(p => p.Score == highestScore).ToList();
                                 }
@@ -341,6 +346,7 @@
         GameHub.PhaseChanged += OnPhaseChanged;
         GameHub.CategoryQuestionsLoaded += OnCategoryQuestionsLoaded;
         GameHub.GameRoomUpdated += OnGameRoomUpdated;
+        GameHub.PlayerDisconnected += OnPlayerDisconnected;
         GameHub.Error += OnError;
 
         // Timer updates now come from server via OnTimerUpdate
@@ -663,6 +669,23 @@
 
     // Timer updates now handled by server-sent OnTimerUpdate events
 
+    private void OnPlayerDisconnected(string playerId)
+    {
+        Console.WriteLine($"GamePlay: OnPlayerDisconnected called for player ID: {playerId}");
+        
+        // Sync local state with GameHubService (which already removed the player)
+        // This provides immediate UI feedback while GameRoomUpdated ensures authoritative state
+        if (GameRoom != null && GameHub.CurrentGameRoom != null)
+        {
+            GameRoom = GameHub.CurrentGameRoom;
+            Console.WriteLine($"GamePlay: Synced GameRoom after player disconnect. Total players: {GameRoom.Players.Count}");
+            Console.WriteLine($"GamePlay: Players and scores: {string.Join(", ", GameRoom.Players.Select(p => $"{p.Name}: {p.Score}"))}");
+            
+            // Force immediate UI update to reflect player removal in scoreboard
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
     private void OnGameRoomUpdated(GameRoom updatedGameRoom)
     {
         Console.WriteLine($"GamePlay: OnGameRoomUpdated called. Updating GameRoom with new scores.");
@@ -691,6 +714,7 @@
         GameHub.PhaseChanged -= OnPhaseChanged;
         GameHub.CategoryQuestionsLoaded -= OnCategoryQuestionsLoaded;
         GameHub.GameRoomUpdated -= OnGameRoomUpdated;
+        GameHub.PlayerDisconnected -= OnPlayerDisconnected;
         GameHub.Error -= OnError;
         return ValueTask.CompletedTask;
     }

@@ -451,10 +451,16 @@
     {
         Console.WriteLine($"GameRoomComponent: OnPlayerDisconnected called for player ID: {playerId}");
         
-        // Don't manually modify GameRoom here - let GameRoomUpdated handle state updates
-        // GameRoomUpdated will be sent immediately after PlayerDisconnected with the correct player list
-        // This ensures all clients see the same state and avoids race conditions with timers
-        // The UI will be updated when GameRoomUpdated event is received
+        // Sync local state with GameHubService (which already removed the player)
+        // This provides immediate UI feedback while GameRoomUpdated ensures authoritative state
+        if (GameRoom != null && GameHub.CurrentGameRoom != null)
+        {
+            GameRoom = GameHub.CurrentGameRoom;
+            Console.WriteLine($"GameRoomComponent: Synced GameRoom after player disconnect. Total players: {GameRoom.Players.Count}");
+            
+            // Force immediate UI update to reflect player removal
+            InvokeAsync(StateHasChanged);
+        }
     }
 
     private void OnGameRoomUpdated(GameRoom updatedGameRoom)

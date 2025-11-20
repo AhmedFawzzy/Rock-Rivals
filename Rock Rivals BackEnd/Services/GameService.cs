@@ -320,15 +320,43 @@ public class GameService : IGameService
         var gameRoom = _storage.GetGameRoom(gameCode);
         if (gameRoom == null) return false;
 
-        var currentPlayerIndex = gameRoom.Players.FindIndex(p => p.Id == gameRoom.GameState.CurrentPlayerId);
-        var nextPlayerIndex = (currentPlayerIndex + 1) % gameRoom.Players.Count;
+        // Get all active (non-disconnected) players
+        var activePlayers = gameRoom.Players
+            .Where(p => p.Status != PlayerStatus.Disconnected)
+            .OrderBy(p => p.JoinOrder)
+            .ToList();
 
-        gameRoom.GameState.CurrentPlayerId = gameRoom.Players[nextPlayerIndex].Id;
+        if (activePlayers.Count == 0)
+        {
+            Console.WriteLine($"AdvanceTurnAsync: No active players in game {gameCode}, cannot advance turn");
+            // All players disconnected - game should end
+            return false;
+        }
+
+        // Find current player's index among active players
+        var currentPlayerIndex = activePlayers.FindIndex(p => p.Id == gameRoom.GameState.CurrentPlayerId);
+        
+        if (currentPlayerIndex == -1)
+        {
+            // Current player not found in active players (might be disconnected)
+            // Start from the first active player
+            Console.WriteLine($"AdvanceTurnAsync: Current player not in active list, starting from first active player in game {gameCode}");
+            gameRoom.GameState.CurrentPlayerId = activePlayers[0].Id;
+        }
+        else
+        {
+            // Move to next active player
+            var nextPlayerIndex = (currentPlayerIndex + 1) % activePlayers.Count;
+            gameRoom.GameState.CurrentPlayerId = activePlayers[nextPlayerIndex].Id;
+        }
+
         gameRoom.GameState.TurnStartTime = DateTime.UtcNow;
         gameRoom.GameState.CurrentPhase = TurnPhase.SelectingQuestion;
         gameRoom.CurrentTurn++;
 
         _storage.UpdateGameRoom(gameRoom);
+        
+        Console.WriteLine($"AdvanceTurnAsync: Advanced turn to player {gameRoom.GameState.CurrentPlayerId} in game {gameCode}. Active players: {activePlayers.Count}, Total players: {gameRoom.Players.Count}");
         return await Task.FromResult(true);
     }
 
