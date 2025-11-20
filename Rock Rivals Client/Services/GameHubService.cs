@@ -16,7 +16,7 @@ namespace Rock_Rivals_Client.Services;
 public class GameHubService : IAsyncDisposable
 {
     private HubConnection? _hubConnection;
-    private readonly string _hubUrl = "https://karegiver-vms.runasp.net/gamehub"; // Backend URL
+    private readonly string _hubUrl = "https://b458ce9695c3.ngrok-free.app/gamehub"; // Backend URL
     private readonly IJSRuntime _jsRuntime;
     private readonly AuthService _authService;
     private bool _isReconnecting = false;

@@ -11,7 +11,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 // Configure HTTP client for API calls
 builder.Services.AddScoped(sp =>
 {
-    var client = new HttpClient { BaseAddress = new Uri("https://karegiver-vms.runasp.net/") };
+    var client = new HttpClient { BaseAddress = new Uri("https://b458ce9695c3.ngrok-free.app/") };
     // Add ngrok bypass header to skip the warning page
     client.DefaultRequestHeaders.Add("ngrok-skip-browser-warning", "true");
     return client;

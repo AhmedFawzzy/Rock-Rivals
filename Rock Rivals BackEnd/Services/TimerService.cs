@@ -156,6 +156,11 @@ public class TimerService : ITimerService
 
             if (nextPlayer != null)
             {
+                // Get game state mapping service to get state name
+                var gameStateMapping = scope.ServiceProvider.GetRequiredService<IGameStateMappingService>();
+                var selectingQuestionStateId = gameStateMapping.GetSelectingQuestionStateId();
+                var currentStateName = gameStateMapping.GetStateTitleById(selectingQuestionStateId);
+
                 // Notify about timeout and new turn
                 await _hubContext.Clients.Group(gameCode).SendAsync("PlayerTimedOut", new
                 {
@@ -169,7 +174,7 @@ public class TimerService : ITimerService
                     CurrentPlayerId = nextPlayer.Id,
                     TimeLimit = QuestionSelectionDuration,
                     Duration = QuestionSelectionDuration, // Duration in seconds for client timer
-                    Phase = "SelectingQuestion",
+                    Phase = currentStateName ?? "",
                     PlayerContinues = false
                 });
 

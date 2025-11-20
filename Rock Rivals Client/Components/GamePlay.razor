@@ -1,7 +1,10 @@
 @using Rock_Rivals_Client.Models
 @using Rock_Rivals_Client.Services
 @using System.Text.Json
+@using Microsoft.JSInterop
 @inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
 @implements IAsyncDisposable
 
 <style>
@@ -305,6 +308,15 @@
                 <i class="bi bi-exclamation-triangle"></i> @errorMessage
             </div>
         }
+        
+        <!-- Leave Game Button -->
+        <div class="mt-4 text-center">
+            <button @onclick="LeaveGame" 
+                    class="btn btn-outline-danger btn-sm"
+                    disabled="@isLoading">
+                <i class="bi bi-box-arrow-left"></i> Leave Game
+            </button>
+        </div>
     </div>
 </div>
 
@@ -601,6 +613,33 @@
         }
         finally
         {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LeaveGame()
+    {
+        if (isLoading) return;
+        
+        // Show confirmation dialog
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", 
+            "Are you sure you want to leave the game? If it's your turn, the game will advance to the next player.");
+        
+        if (!confirmed) return;
+        
+        isLoading = true;
+        errorMessage = "";
+        StateHasChanged();
+
+        try
+        {
+            await GameHub.LeaveGameAsync(GameRoom.Code);
+            // Navigation will be handled by GameLeft event in Home.razor
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to leave game: {ex.Message}";
             isLoading = false;
             StateHasChanged();
         }

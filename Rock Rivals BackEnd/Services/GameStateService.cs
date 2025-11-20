@@ -103,6 +103,9 @@ public class GameStateService : IGameStateService
         // Update database state
         _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, selectingQuestionStateId));
 
+        // Get current state name for Phase property
+        var currentStateName = _gameStateMapping.GetStateTitleById(selectingQuestionStateId);
+
         // Notify all players about the first turn with duration (client handles countdown and timeout)
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
@@ -110,7 +113,7 @@ public class GameStateService : IGameStateService
             CurrentPlayerName = currentPlayer.Name,
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
-            Phase = "SelectingQuestion",
+            Phase = currentStateName ?? "",
             PlayerContinues = false
         });
 
@@ -197,6 +200,9 @@ public class GameStateService : IGameStateService
         // Update database state
         _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, selectingQuestionStateId));
 
+        // Get current state name for Phase property
+        var currentStateName = _gameStateMapping.GetStateTitleById(selectingQuestionStateId);
+
         // Notify all players about the new turn with duration (client handles countdown and timeout)
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
@@ -204,7 +210,7 @@ public class GameStateService : IGameStateService
             CurrentPlayerName = currentPlayer.Name,
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
-            Phase = "SelectingQuestion",
+            Phase = currentStateName ?? "",
             PlayerContinues = false
         });
 
@@ -252,6 +258,9 @@ public class GameStateService : IGameStateService
         // Update database state
         _ = Task.Run(async () => await UpdateGameStateInDatabaseAsync(gameCode, selectingQuestionStateId));
 
+        // Get current state name for Phase property
+        var currentStateName = _gameStateMapping.GetStateTitleById(selectingQuestionStateId);
+
         // Notify all players that the same player continues with duration (client handles countdown and timeout)
         await _hubContext.Clients.Group(gameCode).SendAsync("TurnStarted", new
         {
@@ -259,7 +268,7 @@ public class GameStateService : IGameStateService
             CurrentPlayerName = player.Name,
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
-            Phase = "SelectingQuestion",
+            Phase = currentStateName ?? "",
             PlayerContinues = true,
             ContinuingPlayerName = player.Name
         });

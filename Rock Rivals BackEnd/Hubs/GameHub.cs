@@ -428,19 +428,42 @@ public class GameHub : Hub
                                 
                                 // Send current turn information
                                 var turnPlayer = existingGameRoom.Players.FirstOrDefault(p => p.Id == existingGameRoom.GameState.CurrentPlayerId);
+                                // Get current state name for Phase property
+                                var turnStateName = existingGameRoom.GameState.CurrentGameStateId.HasValue
+                                    ? _gameStateMapping.GetStateTitleById(existingGameRoom.GameState.CurrentGameStateId.Value)
+                                    : null;
                                 await Clients.Caller.SendAsync("TurnStarted", new
                                 {
                                     CurrentPlayerId = existingGameRoom.GameState.CurrentPlayerId,
                                     CurrentPlayerName = turnPlayer?.Name ?? "",
                                     TimeLimit = QuestionSelectionDuration,
                                     Duration = QuestionSelectionDuration,
-                                    Phase = existingGameRoom.GameState.CurrentPhase.ToString(),
+                                    Phase = turnStateName ?? "",
                                     PlayerContinues = false
                                 });
                                 
                                 if (activeQuestion != null)
                                 {
-                                    await Clients.Caller.SendAsync("QuestionSelected", activeQuestion);
+                                    // Get current state name for Phase property
+                                    var currentStateName = existingGameRoom.GameState.CurrentGameStateId.HasValue
+                                        ? _gameStateMapping.GetStateTitleById(existingGameRoom.GameState.CurrentGameStateId.Value)
+                                        : null;
+                                    
+                                    var question = _questionService.GetQuestionById(existingGameRoom.GameState.CurrentQuestionId!.Value);
+                                    if (question != null)
+                                    {
+                                        await Clients.Caller.SendAsync("QuestionSelected", new
+                                        {
+                                            Id = question.Id,
+                                            CategoryId = question.CategoryId,
+                                            Question = question.Question,
+                                            Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
+                                            CorrectAnswerIndex = question.CorrectAnswerIndex,
+                                            Points = question.Points,
+                                            IsUsed = true,
+                                            Phase = currentStateName ?? ""
+                                        });
+                                    }
                                 }
                             }
                             else
@@ -648,13 +671,17 @@ public class GameHub : Hub
                 var turnPlayer = gameRoom.Players.FirstOrDefault(p => p.Id == gameRoom.GameState.CurrentPlayerId);
                 
                 // Send current turn information with duration (client handles countdown)
+                // Get current state name for Phase property
+                var turnStateName = gameRoom.GameState.CurrentGameStateId.HasValue
+                    ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value)
+                    : null;
                 await Clients.Caller.SendAsync("TurnStarted", new
                 {
                     CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
                     CurrentPlayerName = turnPlayer?.Name ?? "",
                     TimeLimit = QuestionSelectionDuration,
                     Duration = QuestionSelectionDuration, // Duration in seconds for client timer
-                    Phase = gameRoom.GameState.CurrentPhase.ToString(),
+                    Phase = turnStateName ?? "",
                     PlayerContinues = false
                 });
 
@@ -665,6 +692,11 @@ public class GameHub : Hub
                     var question = _questionService.GetQuestionById(gameRoom.GameState.CurrentQuestionId.Value);
                     if (question != null)
                     {
+                        // Get current state name for Phase property
+                        var currentStateName = gameRoom.GameState.CurrentGameStateId.HasValue
+                            ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value)
+                            : null;
+                        
                         var questionForClients = new
                         {
                             Id = question.Id,
@@ -673,7 +705,8 @@ public class GameHub : Hub
                             Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
                             CorrectAnswerIndex = question.CorrectAnswerIndex,
                             Points = question.Points,
-                            IsUsed = true // Question is being used now
+                            IsUsed = true, // Question is being used now
+                            Phase = currentStateName ?? ""
                         };
 
                         await Clients.Caller.SendAsync("QuestionSelected", questionForClients);
@@ -767,7 +800,7 @@ public class GameHub : Hub
             if (player == null)
             {
                 _logger.LogWarning($"StartGame: Could not find player for connection {Context.ConnectionId} in game {gameCode}");
-                await Clients.Caller.SendAsync("Error", "Player not found. Please rejoin the game.");
+                //await Clients.Caller.SendAsync("Error", "Player not found. Please rejoin the game.");
                 return;
             }
             
@@ -1015,12 +1048,17 @@ public class GameHub : Hub
 
         // Keep the same player for the next question
         gameRoom.GameState.CurrentPlayerId = player.Id;
+        var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+        gameRoom.GameState.CurrentGameStateId = selectingQuestionStateId;
         gameRoom.GameState.CurrentPhase = TurnPhase.SelectingQuestion;
         gameRoom.GameState.CurrentQuestionId = null;
         gameRoom.GameState.PlayersAnswered.Clear();
         gameRoom.GameState.PlayerAnswers.Clear();
 
         _storage.UpdateGameRoom(gameRoom);
+
+        // Get current state name for Phase property
+        var currentStateName = _gameStateMapping.GetStateTitleById(selectingQuestionStateId);
 
         // Notify all players that the same player continues with duration (client handles countdown)
         await Clients.Group(gameCode).SendAsync("TurnStarted", new
@@ -1029,7 +1067,7 @@ public class GameHub : Hub
             CurrentPlayerName = player.Name,
             TimeLimit = QuestionSelectionDuration,
             Duration = QuestionSelectionDuration, // Duration in seconds for client timer
-            Phase = "SelectingQuestion",
+            Phase = currentStateName ?? "",
             PlayerContinues = true,
             ContinuingPlayerName = player.Name
         });
@@ -1077,17 +1115,22 @@ public class GameHub : Hub
         if (updatedGameRoom != null)
         {
             _storage.UpdateGameRoom(updatedGameRoom);
-        }
+            
+            // Get current state name for Phase property
+            var currentStateName = updatedGameRoom.GameState.CurrentGameStateId.HasValue
+                ? _gameStateMapping.GetStateTitleById(updatedGameRoom.GameState.CurrentGameStateId.Value)
+                : null;
 
-        await Clients.Group(gameCode).SendAsync("TurnStarted", new
-        {
-            CurrentPlayerId = currentPlayer?.Id,
-            CurrentPlayerName = currentPlayer?.Name ?? "",
-            TimeLimit = QuestionSelectionDuration,
-            Duration = QuestionSelectionDuration, // Duration in seconds for client timer
-            Phase = "SelectingQuestion",
-            PlayerContinues = false
-        });
+            await Clients.Group(gameCode).SendAsync("TurnStarted", new
+            {
+                CurrentPlayerId = currentPlayer?.Id,
+                CurrentPlayerName = currentPlayer?.Name ?? "",
+                TimeLimit = QuestionSelectionDuration,
+                Duration = QuestionSelectionDuration, // Duration in seconds for client timer
+                Phase = currentStateName ?? "",
+                PlayerContinues = false
+            });
+        }
     }
 
     public async Task CancelGame(string gameCode)
@@ -1165,38 +1208,74 @@ public class GameHub : Hub
             var player = _storage.GetPlayerByConnectionId(Context.ConnectionId);
             if (player == null) return;
 
+            // Get game room before leaving to check if player is in current turn
+            var gameRoom = await _gameService.GetGameStatusAsync(gameCode);
+            
+            if (gameRoom != null && gameRoom.Status == GameStatus.InProgress)
+            {
+                // Check if this player is the current player
+                if (gameRoom.GameState.CurrentPlayerId == player.Id)
+                {
+                    _logger.LogInformation($"Player {player.Name} (ID: {player.Id}) is leaving during their turn in game {gameCode}");
+                    
+                    // Determine which phase we're in
+                    var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
+                    var answeringQuestionStateId = _gameStateMapping.GetAnsweringQuestionStateId();
+                    var currentStateId = gameRoom.GameState.CurrentGameStateId;
+                    
+                    if (currentStateId == selectingQuestionStateId)
+                    {
+                        // Player is leaving during question selection phase
+                        _logger.LogInformation($"Player {player.Name} leaving during question selection phase, advancing turn");
+                        // Use game state service to handle question selection timeout (advances to next player)
+                        await _gameStateService.HandleQuestionSelectionTimeout(gameCode, player.Id);
+                    }
+                    else if (currentStateId == answeringQuestionStateId || 
+                             currentStateId == _gameStateMapping.GetQuestionSelectedStateId())
+                    {
+                        // Player is leaving during answering phase
+                        _logger.LogInformation($"Player {player.Name} leaving during answering phase, treating as timeout");
+                        // Use game state service to process timeout as incorrect answer
+                        await _gameStateService.ProcessTimeoutAsIncorrectAnswer(gameCode, player.Id);
+                    }
+                }
+            }
+
             await _gameService.LeaveGameAsync(gameCode, player.Id);
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, gameCode);
             
-                // Get the updated game room after the player left
+            // Get the updated game room after the player left
             var updatedGameRoom = _storage.GetGameRoom(gameCode);
                 
             await Clients.Group(gameCode).SendAsync("PlayerLeft", player);
                 
-                // Send updated game room to all remaining players
-                if (updatedGameRoom != null)
+            // Send updated game room to all remaining players
+            // Note: If wasCurrentPlayer is true, the game state service already sent TurnStarted or QuestionEnded events
+            // but we still need to send GameRoomUpdated to ensure all clients have the latest state
+            if (updatedGameRoom != null)
+            {
+                var gameRoomDto = await MapToGameRoomDtoAsync(updatedGameRoom);
+                var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
+                var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(updatedGameRoom.SelectedCategories, gameCode);
+                
+                await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
                 {
-                    var gameRoomDto = await MapToGameRoomDtoAsync(updatedGameRoom);
-                    var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
-                    var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(updatedGameRoom.SelectedCategories, gameCode);
-                    
-                    await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
-                    {
-                        GameRoom = gameRoomDto,
-                        CurrentPlayer = currentPlayer,
-                        CategoriesWithQuestions = categoriesWithQuestions
-                    });
-                }
+                    GameRoom = gameRoomDto,
+                    CurrentPlayer = currentPlayer,
+                    CategoriesWithQuestions = categoriesWithQuestions
+                });
+            }
                 
             await Clients.Caller.SendAsync("GameLeft");
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, $"Error in LeaveGame for game {gameCode}: {ex.Message}");
             await Clients.Caller.SendAsync("Error", "Failed to leave game: " + ex.Message);
         }
     }
 
-    public async Task NotifyPlayerTimeout(string gameCode)
+    public async Task NotifyPlayerTimeout(string gameCode, string? phase = null)
     {
         try
         {
@@ -1237,7 +1316,7 @@ public class GameHub : Hub
             if (player == null)
             {
                 _logger.LogWarning($"NotifyPlayerTimeout: Could not find player for connection {Context.ConnectionId} in game {gameCode}");
-                await Clients.Caller.SendAsync("Error", "Player not found. Please rejoin the game.");
+                //await Clients.Caller.SendAsync("Error", "Player not found. Please rejoin the game.");
                 return;
             }
             
@@ -1249,6 +1328,20 @@ public class GameHub : Hub
             {
                 await Clients.Caller.SendAsync("Error", "Game not found");
                 return;
+            }
+
+            // Validate client phase matches server state name to prevent race conditions
+            if (!string.IsNullOrEmpty(phase))
+            {
+                var serverStateName = gameRoom.GameState.CurrentGameStateId.HasValue
+                    ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value)
+                    : null;
+                
+                if (!string.IsNullOrEmpty(serverStateName) && phase != serverStateName)
+                {
+                    _logger.LogInformation($"NotifyPlayerTimeout: Phase mismatch for player {player.Name} in game {gameCode}. Client phase: {phase}, Server state: {serverStateName}. Ignoring timeout notification.");
+                    return; // Silent ignore - state has changed, timeout is no longer valid
+                }
             }
 
             // Determine which player's timeout to process
@@ -1463,13 +1556,19 @@ public class GameHub : Hub
                 gameRoom.GameState.CurrentPlayerId = nextPlayer.Id;
                 _storage.UpdateGameRoom(gameRoom);
 
+                // Get current state name for Phase property
+                var currentStateName = gameRoom.GameState.CurrentGameStateId.HasValue
+                    ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value)
+                    : null;
+
                 await Clients.Group(gameCode).SendAsync("NextPlayerTurn", new
                 {
                     PlayerId = nextPlayer.Id,
                     PlayerName = nextPlayer.Name,
                     TimeLimit = AnswerPhaseDuration,
                     Duration = AnswerPhaseDuration, // Duration in seconds for client timer
-                    Reason = "Previous player timed out"
+                    Reason = "Previous player timed out",
+                    Phase = currentStateName ?? ""
                 });
 
                 // Start timer for the new player
