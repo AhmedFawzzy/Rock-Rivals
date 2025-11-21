@@ -1,5 +1,6 @@
 using Rock_Rivals_BackEnd.Services.Interfaces;
 using System.Data;
+using System.Diagnostics;
 
 namespace Rock_Rivals_BackEnd.Services;
 
@@ -7,17 +8,27 @@ public class RockRivalsService : IRockRivalsService
 {
     private readonly IDatabaseService _databaseService;
     private readonly ILogger<RockRivalsService> _logger;
+    private readonly IApplicationLogger? _appLogger;
 
-    public RockRivalsService(IDatabaseService databaseService, ILogger<RockRivalsService> logger)
+    public RockRivalsService(IDatabaseService databaseService, ILogger<RockRivalsService> logger, IApplicationLogger? appLogger = null)
     {
         _databaseService = databaseService;
         _logger = logger;
+        _appLogger = appLogger;
     }
 
     #region Hub Operations (Main Game Operations)
 
     public async Task<int> CreateGameAsync(string creatorId, string gameName, string creatorName, int maxPlayers = 4, string code = "")
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("RockRivalsService", nameof(RockRivalsService), nameof(CreateGameAsync), new Dictionary<string, object?> { ["creatorId"] = creatorId, ["gameName"] = gameName, ["maxPlayers"] = maxPlayers, ["code"] = code }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var parameters = new Dictionary<string, object>
@@ -38,14 +49,30 @@ public class RockRivalsService : IRockRivalsService
             
             if (result.Rows.Count > 0)
             {
-                return Convert.ToInt32(result.Rows[0]["id"]);
+                var gameId = Convert.ToInt32(result.Rows[0]["id"]);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("RockRivalsService", nameof(RockRivalsService), nameof(CreateGameAsync), new { gameId }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
+                return gameId;
             }
             
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("RockRivalsService", nameof(RockRivalsService), nameof(CreateGameAsync), 0, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
             return 0;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error creating game using hub stored procedure");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("RockRivalsService", $"Exception in {nameof(CreateGameAsync)}", ex, new Dictionary<string, object?> { ["creatorId"] = creatorId, ["gameName"] = gameName }, correlationId);
+            }
             return 0;
         }
     }

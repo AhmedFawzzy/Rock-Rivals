@@ -8,6 +8,7 @@ using System.Security.Claims;
 using System.Text;
 using Google.Apis.Auth;
 using System.Data.SqlClient;
+using System.Diagnostics;
 
 namespace Rock_Rivals_BackEnd.Services;
 
@@ -18,33 +19,56 @@ public class AuthService : IAuthService
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthService> _logger;
     private readonly string _connectionString;
+    private readonly IApplicationLogger? _appLogger;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration,
-        ILogger<AuthService> logger)
+        ILogger<AuthService> logger,
+        IApplicationLogger? appLogger = null)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _configuration = configuration;
         _logger = logger;
+        _appLogger = appLogger;
         _connectionString = configuration.GetConnectionString("DefaultConnection")!;
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("AuthService", nameof(AuthService), nameof(LoginAsync), new Dictionary<string, object?> { ["email"] = request.Email }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var user = await FindUserByEmailAsync(request.Email);
             if (user == null || !user.IsActive)
             {
+                _appLogger?.LogBranchDecision("AuthService", "UserValid", "No", new { email = request.Email, userExists = user != null, isActive = user?.IsActive }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogError("AuthService", "Invalid credentials in LoginAsync", new UnauthorizedAccessException("Invalid credentials"), new Dictionary<string, object?> { ["email"] = request.Email }, correlationId);
+                }
                 throw new UnauthorizedAccessException("Invalid credentials");
             }
 
             var result = await _signInManager.CheckPasswordSignInAsync(user, request.Password, false);
             if (!result.Succeeded)
             {
+                _appLogger?.LogBranchDecision("AuthService", "PasswordValid", "No", new { email = request.Email }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogError("AuthService", "Invalid credentials in LoginAsync", new UnauthorizedAccessException("Invalid credentials"), new Dictionary<string, object?> { ["email"] = request.Email }, correlationId);
+                }
                 throw new UnauthorizedAccessException("Invalid credentials");
             }
 
@@ -66,6 +90,10 @@ public class AuthService : IAuthService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to store refresh token for user: {UserId}", user.Id);
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogError("AuthService", "Failed to store refresh token", ex, new Dictionary<string, object?> { ["userId"] = user.Id }, correlationId);
+                }
                 // Continue with response even if storage fails
             }
 
@@ -89,11 +117,23 @@ public class AuthService : IAuthService
             };
 
             _logger.LogInformation("Returning AuthResponse with refresh token: {RefreshToken}", response.RefreshToken);
+            
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("AuthService", nameof(AuthService), nameof(LoginAsync), new { userId = response.User.Id }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return response;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error during login for email: {Email}", request.Email);
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("AuthService", $"Exception in {nameof(LoginAsync)}", ex, new Dictionary<string, object?> { ["email"] = request.Email }, correlationId);
+            }
 
             // Check if it's a database connection issue
             if (ex.Message.Contains("Data is Null") || ex.Message.Contains("Cannot open database"))
@@ -107,11 +147,25 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("AuthService", nameof(AuthService), nameof(RegisterAsync), new Dictionary<string, object?> { ["email"] = request.Email, ["displayName"] = request.DisplayName }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var existingUser = await FindUserByEmailAsync(request.Email);
             if (existingUser != null)
             {
+                _appLogger?.LogBranchDecision("AuthService", "UserExists", "Yes", new { email = request.Email }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogError("AuthService", "User already exists in RegisterAsync", new InvalidOperationException("User with this email already exists"), new Dictionary<string, object?> { ["email"] = request.Email }, correlationId);
+                }
                 throw new InvalidOperationException("User with this email already exists");
             }
 
@@ -128,6 +182,12 @@ public class AuthService : IAuthService
             if (!result.Succeeded)
             {
                 var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                _appLogger?.LogBranchDecision("AuthService", "UserCreation", "Failed", new { email = request.Email, errors }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogError("AuthService", "Registration failed", new InvalidOperationException($"Registration failed: {errors}"), new Dictionary<string, object?> { ["email"] = request.Email }, correlationId);
+                }
                 throw new InvalidOperationException($"Registration failed: {errors}");
             }
 
@@ -145,6 +205,10 @@ public class AuthService : IAuthService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to store refresh token for new user: {UserId}", user.Id);
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogError("AuthService", "Failed to store refresh token", ex, new Dictionary<string, object?> { ["userId"] = user.Id }, correlationId);
+                }
                 // Continue with response even if storage fails
             }
 
@@ -168,11 +232,23 @@ public class AuthService : IAuthService
             };
 
             _logger.LogInformation("Returning registration AuthResponse with refresh token: {RefreshToken}", response.RefreshToken);
+            
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("AuthService", nameof(AuthService), nameof(RegisterAsync), new { userId = response.User.Id }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return response;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error during registration for email: {Email}", request.Email);
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("AuthService", $"Exception in {nameof(RegisterAsync)}", ex, new Dictionary<string, object?> { ["email"] = request.Email }, correlationId);
+            }
 
             // Check if it's a database connection issue
             if (ex.Message.Contains("Data is Null") || ex.Message.Contains("Cannot open database"))
@@ -186,10 +262,24 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> RefreshTokenAsync(string refreshToken)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("AuthService", nameof(AuthService), nameof(RefreshTokenAsync), null, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             if (string.IsNullOrWhiteSpace(refreshToken))
             {
+                _appLogger?.LogBranchDecision("AuthService", "RefreshTokenValid", "Empty", null, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogError("AuthService", "Refresh token is required", new UnauthorizedAccessException("Refresh token is required"), null, correlationId);
+                }
                 throw new UnauthorizedAccessException("Refresh token is required");
             }
 
@@ -197,6 +287,12 @@ public class AuthService : IAuthService
             var user = await FindUserByRefreshTokenAsync(refreshToken);
             if (user == null || !user.IsActive)
             {
+                _appLogger?.LogBranchDecision("AuthService", "UserValid", "No", new { userExists = user != null, isActive = user?.IsActive }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogError("AuthService", "Invalid refresh token", new UnauthorizedAccessException("Invalid refresh token"), null, correlationId);
+                }
                 throw new UnauthorizedAccessException("Invalid refresh token");
             }
 
@@ -212,7 +308,7 @@ public class AuthService : IAuthService
             user.LastLoginAt = DateTime.UtcNow;
             await _userManager.UpdateAsync(user);
 
-            return new AuthResponse
+            var response = new AuthResponse
             {
                 Token = newToken,
                 RefreshToken = newRefreshToken,
@@ -230,16 +326,37 @@ public class AuthService : IAuthService
                     DateOfBirth = user.DateOfBirth
                 }
             };
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("AuthService", nameof(AuthService), nameof(RefreshTokenAsync), new { userId = response.User.Id }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return response;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error during token refresh");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("AuthService", $"Exception in {nameof(RefreshTokenAsync)}", ex, null, correlationId);
+            }
             throw;
         }
     }
 
     public async Task LogoutAsync(string userId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("AuthService", nameof(AuthService), nameof(LogoutAsync), new Dictionary<string, object?> { ["userId"] = userId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             // Remove refresh token from database
@@ -255,25 +372,50 @@ public class AuthService : IAuthService
             await command.ExecuteNonQueryAsync();
 
             _logger.LogInformation("User {UserId} logged out and refresh token removed", userId);
+            
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("AuthService", nameof(AuthService), nameof(LogoutAsync), new { success = true }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error during logout for user: {UserId}", userId);
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("AuthService", $"Exception in {nameof(LogoutAsync)}", ex, new Dictionary<string, object?> { ["userId"] = userId }, correlationId);
+            }
             // Don't throw here as logout should succeed even if token removal fails
         }
     }
 
     public async Task<UserInfo?> GetUserByIdAsync(string userId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("AuthService", nameof(AuthService), nameof(GetUserByIdAsync), new Dictionary<string, object?> { ["userId"] = userId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null || !user.IsActive)
             {
+                _appLogger?.LogBranchDecision("AuthService", "UserFound", "No", new { userId, userExists = user != null, isActive = user?.IsActive }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("AuthService", nameof(AuthService), nameof(GetUserByIdAsync), null, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return null;
             }
 
-            return new UserInfo
+            var result = new UserInfo
             {
                 Id = user.Id,
                 Email = user.Email!,
@@ -284,25 +426,52 @@ public class AuthService : IAuthService
                 Mobile = user.Mobile,
                 DateOfBirth = user.DateOfBirth
             };
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("AuthService", nameof(AuthService), nameof(GetUserByIdAsync), new { userId = result.Id }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return result;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error getting user by ID: {UserId}", userId);
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("AuthService", $"Exception in {nameof(GetUserByIdAsync)}", ex, new Dictionary<string, object?> { ["userId"] = userId }, correlationId);
+            }
             return null;
         }
     }
 
     public async Task<UserInfo?> GetUserByEmailAsync(string email)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("AuthService", nameof(AuthService), nameof(GetUserByEmailAsync), new Dictionary<string, object?> { ["email"] = email }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var user = await FindUserByEmailAsync(email);
             if (user == null || !user.IsActive)
             {
+                _appLogger?.LogBranchDecision("AuthService", "UserFound", "No", new { email, userExists = user != null, isActive = user?.IsActive }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("AuthService", nameof(AuthService), nameof(GetUserByEmailAsync), null, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return null;
             }
 
-            return new UserInfo
+            var result = new UserInfo
             {
                 Id = user.Id,
                 Email = user.Email!,
@@ -313,10 +482,23 @@ public class AuthService : IAuthService
                 Mobile = user.Mobile,
                 DateOfBirth = user.DateOfBirth
             };
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("AuthService", nameof(AuthService), nameof(GetUserByEmailAsync), new { userId = result.Id }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return result;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error getting user by email: {Email}", email);
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("AuthService", $"Exception in {nameof(GetUserByEmailAsync)}", ex, new Dictionary<string, object?> { ["email"] = email }, correlationId);
+            }
             return null;
         }
     }

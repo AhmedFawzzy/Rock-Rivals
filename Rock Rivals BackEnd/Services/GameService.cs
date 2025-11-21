@@ -2,6 +2,7 @@ using Rock_Rivals_BackEnd.Data;
 using Rock_Rivals_BackEnd.Enums;
 using Rock_Rivals_BackEnd.Models.Game;
 using Rock_Rivals_BackEnd.Services.Interfaces;
+using System.Diagnostics;
 
 namespace Rock_Rivals_BackEnd.Services;
 
@@ -10,42 +11,91 @@ public class GameService : IGameService
     private readonly InMemoryStorage _storage;
     private readonly IPlayerService _playerService;
     private readonly ICacheToDatabaseSyncService? _syncService;
+    private readonly IApplicationLogger? _appLogger;
 
-    public GameService(InMemoryStorage storage, IPlayerService playerService, ICacheToDatabaseSyncService? syncService = null)
+    public GameService(InMemoryStorage storage, IPlayerService playerService, ICacheToDatabaseSyncService? syncService = null, IApplicationLogger? appLogger = null)
     {
         _storage = storage;
         _playerService = playerService;
         _syncService = syncService;
+        _appLogger = appLogger;
     }
 
     public async Task<GameRoom> CreateGameAsync(string creatorName, string gameName = "", int maxPlayers = 4, bool isPublic = true, string? creatorUserId = null)
     {
-        // Validate max players range (2-4 players)
-        if (maxPlayers < 2 || maxPlayers > 4)
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
         {
-            throw new ArgumentException("Max players must be between 2 and 4");
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("GameService", nameof(GameService), nameof(CreateGameAsync), new Dictionary<string, object?>
+            {
+                ["creatorName"] = creatorName,
+                ["gameName"] = gameName,
+                ["maxPlayers"] = maxPlayers,
+                ["isPublic"] = isPublic,
+                ["creatorUserId"] = creatorUserId
+            }, correlationId);
         }
 
-        var gameCode = GenerateUniqueGameCode();
-        var gameRoom = new GameRoom
+        var stopwatch = Stopwatch.StartNew();
+        GameRoom? result = null;
+        Exception? exception = null;
+
+        try
         {
-            Code = gameCode,
-            Name = string.IsNullOrWhiteSpace(gameName) ? $"Rock Rivals Game {gameCode}" : gameName.Trim(),
-            Status = GameStatus.Waiting,
-            CreatedAt = DateTime.UtcNow,
-            MaxPlayers = maxPlayers,
-            IsPublic = isPublic,
-            IsStaticRoom = true, // Make all rooms static by default
-            LastActivity = DateTime.UtcNow
-        };
+            // Validate max players range (2-4 players)
+            if (maxPlayers < 2 || maxPlayers > 4)
+            {
+                _appLogger?.LogBranchDecision("GameService", "MaxPlayersValidation", "InvalidRange", new { maxPlayers }, correlationId);
+                throw new ArgumentException("Max players must be between 2 and 4");
+            }
 
-        // Create the creator player
-        var creator = await _playerService.CreatePlayerAsync(creatorName, gameCode, true, creatorUserId);
-        gameRoom.CreatorId = creator.Id;
-        gameRoom.Players.Add(creator);
+            var gameCode = GenerateUniqueGameCode();
+            var gameRoom = new GameRoom
+            {
+                Code = gameCode,
+                Name = string.IsNullOrWhiteSpace(gameName) ? $"Rock Rivals Game {gameCode}" : gameName.Trim(),
+                Status = GameStatus.Waiting,
+                CreatedAt = DateTime.UtcNow,
+                MaxPlayers = maxPlayers,
+                IsPublic = isPublic,
+                IsStaticRoom = true, // Make all rooms static by default
+                LastActivity = DateTime.UtcNow
+            };
 
-        _storage.AddGameRoom(gameRoom);
-        return gameRoom;
+            _appLogger?.LogStateChange("GameService", "GameCreated", null, new { gameCode, status = gameRoom.Status, maxPlayers }, correlationId);
+
+            // Create the creator player
+            var creator = await _playerService.CreatePlayerAsync(creatorName, gameCode, true, creatorUserId);
+            gameRoom.CreatorId = creator.Id;
+            gameRoom.Players.Add(creator);
+
+            _storage.AddGameRoom(gameRoom);
+            result = gameRoom;
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("GameService", nameof(GameService), nameof(CreateGameAsync), result, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            exception = ex;
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("GameService", $"Exception in {nameof(CreateGameAsync)}", ex, new Dictionary<string, object?>
+                {
+                    ["creatorName"] = creatorName,
+                    ["gameName"] = gameName,
+                    ["maxPlayers"] = maxPlayers
+                }, correlationId);
+            }
+            throw;
+        }
     }
 
     public async Task<GameRoom> CreateGameWithCategoriesAsync(string creatorName, int[] categoryIds, string gameName = "", int maxPlayers = 4, bool isPublic = true, string? creatorUserId = null)

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Rock_Rivals_BackEnd.Models.DTOs;
 using Rock_Rivals_BackEnd.Services.Interfaces;
+using Rock_Rivals_BackEnd.Extensions;
 using System.Data;
+using System.Diagnostics;
 
 namespace Rock_Rivals_BackEnd.Controllers;
 
@@ -15,8 +17,9 @@ public class GameController : ControllerBase
     private readonly IRockRivalsService _rockRivalsService;
     private readonly IQuestionService _questionService;
     private readonly IConfiguration _configuration;
+    private readonly IApplicationLogger? _appLogger;
 
-    public GameController(IGameService gameService, IPlayerService playerService, IValidationService validationService, IRockRivalsService rockRivalsService, IQuestionService questionService, IConfiguration configuration)
+    public GameController(IGameService gameService, IPlayerService playerService, IValidationService validationService, IRockRivalsService rockRivalsService, IQuestionService questionService, IConfiguration configuration, IApplicationLogger? appLogger = null)
     {
         _gameService = gameService;
         _playerService = playerService;
@@ -24,6 +27,7 @@ public class GameController : ControllerBase
         _rockRivalsService = rockRivalsService;
         _questionService = questionService;
         _configuration = configuration;
+        _appLogger = appLogger;
     }
 
     private string GetImageUrl(string? imageFileName)
@@ -37,6 +41,14 @@ public class GameController : ControllerBase
     [HttpPost("create")]
     public async Task<ActionResult<GameRoomDto>> CreateGame(CreateGameRequest request)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("GameController", nameof(GameController), nameof(CreateGame), request.ToParameters(), correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             // Generate a unique creator ID
@@ -47,6 +59,12 @@ public class GameController : ControllerBase
             
             if (gameId == 0)
             {
+                _appLogger?.LogBranchDecision("GameController", "GameCreation", "Failed", new { creatorId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(CreateGame), new { error = "Failed to create game" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { error = "Failed to create game" });
             }
 
@@ -55,6 +73,12 @@ public class GameController : ControllerBase
             
             if (playerId == 0)
             {
+                _appLogger?.LogBranchDecision("GameController", "PlayerCreation", "Failed", new { gameId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(CreateGame), new { error = "Failed to create creator player" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { error = "Failed to create creator player" });
             }
 
@@ -64,15 +88,33 @@ public class GameController : ControllerBase
             
             if (gameData.Rows.Count == 0)
             {
+                _appLogger?.LogBranchDecision("GameController", "GameRetrieval", "NotFound", new { gameId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(CreateGame), new { error = "Game not found after creation" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { error = "Game not found after creation" });
             }
 
             // Map to GameRoomDto
             var gameRoomDto = MapDataTableToGameRoomDto(gameData.Rows[0], playersData);
+            
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(CreateGame), new { gameCode = gameRoomDto.Code }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+            
             return Ok(gameRoomDto);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("GameController", $"Exception in {nameof(CreateGame)}", ex, request.ToParameters(), correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -80,6 +122,14 @@ public class GameController : ControllerBase
     [HttpPost("create-with-categories")]
     public async Task<ActionResult<GameRoomDto>> CreateGameWithCategories(CreateGameWithCategoriesRequest request)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("GameController", nameof(GameController), nameof(CreateGameWithCategories), request.ToParameters(), correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             // Get the authenticated user ID and name from the JWT token
@@ -91,10 +141,22 @@ public class GameController : ControllerBase
             
             var gameRoom = await _gameService.CreateGameWithCategoriesAsync(creatorName, request.CategoryIds, request.GameName, request.MaxPlayers, request.IsPublic, userId);
             var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+            
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(CreateGameWithCategories), new { gameCode = gameRoomDto.Code }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(gameRoomDto);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("GameController", $"Exception in {nameof(CreateGameWithCategories)}", ex, request.ToParameters(), correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -102,20 +164,46 @@ public class GameController : ControllerBase
     [HttpPost("{gameCode}/join")]
     public async Task<ActionResult<PlayerDto>> JoinGame(string gameCode, JoinGameRequest request)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("GameController", nameof(GameController), nameof(JoinGame), new Dictionary<string, object?> { ["gameCode"] = gameCode, ["playerName"] = request.PlayerName }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var gameRoom = await _gameService.JoinGameAsync(gameCode, request.PlayerName);
             if (gameRoom == null)
             {
+                _appLogger?.LogBranchDecision("GameController", "JoinGame", "Failed", new { gameCode, playerName = request.PlayerName }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(JoinGame), new { error = "Could not join game" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { error = "Could not join game. Game may be full or already started." });
             }
 
             var newPlayer = gameRoom.Players.Last();
             var playerDto = MapToPlayerDto(newPlayer);
+            
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(JoinGame), new { playerId = playerDto.Id }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(playerDto);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("GameController", $"Exception in {nameof(JoinGame)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode, ["playerName"] = request.PlayerName }, correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -123,19 +211,45 @@ public class GameController : ControllerBase
     [HttpGet("{gameCode}")]
     public async Task<ActionResult<GameRoomDto>> GetGameStatus(string gameCode)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("GameController", nameof(GameController), nameof(GetGameStatus), new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var gameRoom = await _gameService.GetGameStatusAsync(gameCode);
             if (gameRoom == null)
             {
+                _appLogger?.LogBranchDecision("GameController", "GameFound", "NotFound", new { gameCode }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(GetGameStatus), new { error = "Game not found" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return NotFound(new { error = "Game not found" });
             }
 
             var gameRoomDto = await MapToGameRoomDtoAsync(gameRoom);
+            
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(GetGameStatus), new { gameCode = gameRoomDto.Code, status = gameRoomDto.Status }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(gameRoomDto);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("GameController", $"Exception in {nameof(GetGameStatus)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -143,18 +257,43 @@ public class GameController : ControllerBase
     [HttpPost("{gameCode}/categories")]
     public async Task<ActionResult> SelectCategories(string gameCode, SelectCategoriesRequest request)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("GameController", nameof(GameController), nameof(SelectCategories), new Dictionary<string, object?> { ["gameCode"] = gameCode, ["categoryIds"] = request.CategoryIds }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var success = await _gameService.SelectCategoriesAsync(gameCode, request.CategoryIds);
             if (!success)
             {
+                _appLogger?.LogBranchDecision("GameController", "CategorySelection", "Failed", new { gameCode, categoryCount = request.CategoryIds.Length }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(SelectCategories), new { error = "Invalid category selection" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { error = "Invalid category selection" });
+            }
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(SelectCategories), new { success = true }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
             }
 
             return Ok(new { message = "Categories selected successfully" });
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("GameController", $"Exception in {nameof(SelectCategories)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -162,25 +301,56 @@ public class GameController : ControllerBase
     [HttpPost("{gameCode}/start")]
     public async Task<ActionResult> StartGame(string gameCode, [FromBody] StartGameRequest request)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("GameController", nameof(GameController), nameof(StartGame), new Dictionary<string, object?> { ["gameCode"] = gameCode, ["creatorId"] = request.CreatorId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             // Validate the request using the same validation as the hub
             var validation = _validationService.ValidateGameStart(gameCode, request.CreatorId);
             if (!validation.IsValid)
             {
+                _appLogger?.LogBranchDecision("GameController", "GameStartValidation", "Failed", new { gameCode, errors = validation.Errors }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(StartGame), new { error = validation.ErrorMessage }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { error = $"Cannot start game: {validation.ErrorMessage}" });
             }
 
             var success = await _gameService.StartGameAsync(gameCode);
             if (!success)
             {
+                _appLogger?.LogBranchDecision("GameController", "GameStart", "Failed", new { gameCode }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(StartGame), new { error = "Cannot start game" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { error = "Cannot start game. Check requirements." });
+            }
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(StartGame), new { success = true }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
             }
 
             return Ok(new { message = "Game started successfully" });
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("GameController", $"Exception in {nameof(StartGame)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -188,18 +358,43 @@ public class GameController : ControllerBase
     [HttpDelete("{gameCode}/players/{playerId}")]
     public async Task<ActionResult> LeaveGame(string gameCode, string playerId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("GameController", nameof(GameController), nameof(LeaveGame), new Dictionary<string, object?> { ["gameCode"] = gameCode, ["playerId"] = playerId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var success = await _gameService.LeaveGameAsync(gameCode, playerId);
             if (!success)
             {
+                _appLogger?.LogBranchDecision("GameController", "LeaveGame", "Failed", new { gameCode, playerId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(LeaveGame), new { error = "Could not leave game" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { error = "Could not leave game" });
+            }
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("GameController", nameof(GameController), nameof(LeaveGame), new { success = true }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
             }
 
             return Ok(new { message = "Left game successfully" });
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("GameController", $"Exception in {nameof(LeaveGame)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode, ["playerId"] = playerId }, correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }

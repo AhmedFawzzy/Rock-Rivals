@@ -2,6 +2,7 @@ using Rock_Rivals_BackEnd.Hubs;
 using Rock_Rivals_BackEnd.Services;
 using Rock_Rivals_BackEnd.Services.Interfaces;
 using Rock_Rivals_BackEnd.Filters;
+using Rock_Rivals_BackEnd.Middleware;
 using Rock_Rivals_BackEnd.Models.Identity;
 using Rock_Rivals_BackEnd.Stores;
 using Rock_Rivals_BackEnd.Data;
@@ -12,6 +13,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Hangfire;
 using Hangfire.SqlServer;
+using Microsoft.AspNetCore.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -93,6 +95,9 @@ builder.Services.AddAuthentication(options =>
     options.Scope.Add("profile");
 });
 
+// Register SignalR logging filter first (required for DI)
+builder.Services.AddSingleton<SignalRLoggingFilter>();
+
 // Add SignalR with connection timeout and keep-alive configuration
 builder.Services.AddSignalR(options =>
 {
@@ -101,17 +106,20 @@ builder.Services.AddSignalR(options =>
     
     // Configure keep-alive interval (server sends ping to clients)
     // Default is 15 seconds, reducing to 5 seconds for faster detection
-    options.KeepAliveInterval = TimeSpan.FromSeconds(5);
+    options.KeepAliveInterval = TimeSpan.FromSeconds(60);
     
     // Configure client timeout interval (how long server waits for client response)
     // Default is 30 seconds, reducing to 10 seconds for faster detection
-    options.ClientTimeoutInterval = TimeSpan.FromSeconds(10);
+    options.ClientTimeoutInterval = TimeSpan.FromSeconds(15);
     
     // Configure handshake timeout (time to establish connection)
-    options.HandshakeTimeout = TimeSpan.FromSeconds(10);
+    options.HandshakeTimeout = TimeSpan.FromSeconds(30);
     
     // Maximum message size (32KB default, keeping it)
-    options.MaximumReceiveMessageSize = 32 * 1024;
+    options.MaximumReceiveMessageSize = 128 * 1024;
+    
+    // Add the logging filter globally to all hubs
+    options.AddFilter<SignalRLoggingFilter>();
 });
 
 // Configure CORS for client communication
@@ -145,6 +153,9 @@ builder.Services.AddSingleton<ITimerMappingService, TimerMappingService>();
 
 // Register game state logger
 builder.Services.AddSingleton<IGameStateLogger, GameStateLogger>();
+
+// Register comprehensive application logger
+builder.Services.AddSingleton<IApplicationLogger, ApplicationLogger>();
 
 // Register startup sync service
 builder.Services.AddHostedService<StartupSyncService>();
@@ -181,6 +192,9 @@ var app = builder.Build();
 //}
 
 app.UseHttpsRedirection();
+
+// Add logging middleware (must be early in pipeline)
+app.UseMiddleware<LoggingMiddleware>();
 
 // Enable CORS
 app.UseCors("AllowBlazorClient");

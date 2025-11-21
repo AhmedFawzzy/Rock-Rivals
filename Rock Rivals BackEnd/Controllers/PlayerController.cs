@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rock_Rivals_BackEnd.Services.Interfaces;
+using Rock_Rivals_BackEnd.Extensions;
 using System.Data;
+using System.Diagnostics;
 
 namespace Rock_Rivals_BackEnd.Controllers;
 
@@ -11,20 +13,36 @@ public class PlayerController : ControllerBase
 {
     private readonly IRockRivalsService _rockRivalsService;
     private readonly ILogger<PlayerController> _logger;
+    private readonly IApplicationLogger? _appLogger;
 
-    public PlayerController(IRockRivalsService rockRivalsService, ILogger<PlayerController> logger)
+    public PlayerController(IRockRivalsService rockRivalsService, ILogger<PlayerController> logger, IApplicationLogger? appLogger = null)
     {
         _rockRivalsService = rockRivalsService;
         _logger = logger;
+        _appLogger = appLogger;
     }
 
     [HttpGet("check-active-game/{playerId}")]
     public async Task<IActionResult> CheckPlayerActiveGame(string playerId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new Dictionary<string, object?> { ["playerId"] = playerId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             if (string.IsNullOrEmpty(playerId))
             {
+                _appLogger?.LogBranchDecision("PlayerController", "PlayerIdValidation", "Empty", new { playerId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new { error = "Player ID is required" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { message = "Player ID is required" });
             }
 
@@ -32,6 +50,12 @@ public class PlayerController : ControllerBase
             
             if (result.Rows.Count == 0)
             {
+                _appLogger?.LogBranchDecision("PlayerController", "ActiveGameFound", "NotFound", new { playerId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new { hasActiveGame = false }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return Ok(new 
                 { 
                     hasActiveGame = false, 
@@ -67,11 +91,22 @@ public class PlayerController : ControllerBase
                 }
             };
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new { hasActiveGame = true, gameCode = activeGame.gameCode }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(activeGame);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error checking player active game for player {PlayerId}", playerId);
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("PlayerController", $"Exception in {nameof(CheckPlayerActiveGame)}", ex, new Dictionary<string, object?> { ["playerId"] = playerId }, correlationId);
+            }
             return StatusCode(500, new { message = "Internal server error" });
         }
     }
@@ -79,10 +114,24 @@ public class PlayerController : ControllerBase
     [HttpGet("reconnect/{playerId}")]
     public async Task<IActionResult> ReconnectPlayer(string playerId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("PlayerController", nameof(PlayerController), nameof(ReconnectPlayer), new Dictionary<string, object?> { ["playerId"] = playerId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             if (string.IsNullOrEmpty(playerId))
             {
+                _appLogger?.LogBranchDecision("PlayerController", "PlayerIdValidation", "Empty", new { playerId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(ReconnectPlayer), new { error = "Player ID is required" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return BadRequest(new { message = "Player ID is required" });
             }
 
@@ -91,6 +140,12 @@ public class PlayerController : ControllerBase
             
             if (activeGameResult.Rows.Count == 0)
             {
+                _appLogger?.LogBranchDecision("PlayerController", "ActiveGameFound", "NotFound", new { playerId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(ReconnectPlayer), new { canReconnect = false }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return NotFound(new 
                 { 
                     message = "Player is not in any active game",
@@ -120,11 +175,22 @@ public class PlayerController : ControllerBase
                 message = $"Player can reconnect to game {gameCode}"
             };
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(ReconnectPlayer), new { canReconnect = true, gameCode }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(reconnectInfo);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error reconnecting player {PlayerId}", playerId);
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("PlayerController", $"Exception in {nameof(ReconnectPlayer)}", ex, new Dictionary<string, object?> { ["playerId"] = playerId }, correlationId);
+            }
             return StatusCode(500, new { message = "Internal server error" });
         }
     }
@@ -133,11 +199,25 @@ public class PlayerController : ControllerBase
     [Authorize]
     public async Task<IActionResult> CheckCurrentUserActiveGame()
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("PlayerController", nameof(PlayerController), nameof(CheckCurrentUserActiveGame), null, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId))
             {
+                _appLogger?.LogBranchDecision("PlayerController", "UserAuthenticated", "No", null, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckCurrentUserActiveGame), new { error = "User not authenticated" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return Unauthorized(new { message = "User not authenticated" });
             }
 
@@ -145,6 +225,12 @@ public class PlayerController : ControllerBase
             
             if (result.Rows.Count == 0)
             {
+                _appLogger?.LogBranchDecision("PlayerController", "ActiveGameFound", "NotFound", new { userId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckCurrentUserActiveGame), new { hasActiveGame = false }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return Ok(new 
                 { 
                     hasActiveGame = false, 
@@ -180,11 +266,22 @@ public class PlayerController : ControllerBase
                 }
             };
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckCurrentUserActiveGame), new { hasActiveGame = true, gameCode = activeGame.gameCode }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(activeGame);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error checking current user active game");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("PlayerController", $"Exception in {nameof(CheckCurrentUserActiveGame)}", ex, null, correlationId);
+            }
             return StatusCode(500, new { message = "Internal server error" });
         }
     }
@@ -193,11 +290,25 @@ public class PlayerController : ControllerBase
     [Authorize]
     public async Task<IActionResult> ReconnectCurrentUser()
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("PlayerController", nameof(PlayerController), nameof(ReconnectCurrentUser), null, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId))
             {
+                _appLogger?.LogBranchDecision("PlayerController", "UserAuthenticated", "No", null, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(ReconnectCurrentUser), new { error = "User not authenticated" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return Unauthorized(new { message = "User not authenticated" });
             }
 
@@ -206,6 +317,12 @@ public class PlayerController : ControllerBase
             
             if (activeGameResult.Rows.Count == 0)
             {
+                _appLogger?.LogBranchDecision("PlayerController", "ActiveGameFound", "NotFound", new { userId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(ReconnectCurrentUser), new { canReconnect = false }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return NotFound(new 
                 { 
                     message = "User is not in any active game",
@@ -235,11 +352,22 @@ public class PlayerController : ControllerBase
                 message = $"User can reconnect to game {gameCode}"
             };
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(ReconnectCurrentUser), new { canReconnect = true, gameCode }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(reconnectInfo);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error reconnecting current user");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("PlayerController", $"Exception in {nameof(ReconnectCurrentUser)}", ex, null, correlationId);
+            }
             return StatusCode(500, new { message = "Internal server error" });
         }
     }

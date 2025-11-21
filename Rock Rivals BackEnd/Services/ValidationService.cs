@@ -1,7 +1,9 @@
 using Rock_Rivals_BackEnd.Data;
 using Rock_Rivals_BackEnd.Enums;
+using Rock_Rivals_BackEnd.Extensions;
 using Rock_Rivals_BackEnd.Models.DTOs;
 using Rock_Rivals_BackEnd.Services.Interfaces;
+using System.Diagnostics;
 
 namespace Rock_Rivals_BackEnd.Services;
 
@@ -9,48 +11,84 @@ public class ValidationService : IValidationService
 {
     private readonly InMemoryStorage _storage;
     private readonly IQuestionService _questionService;
+    private readonly IApplicationLogger? _appLogger;
 
-    public ValidationService(InMemoryStorage storage, IQuestionService questionService)
+    public ValidationService(InMemoryStorage storage, IQuestionService questionService, IApplicationLogger? appLogger = null)
     {
         _storage = storage;
         _questionService = questionService;
+        _appLogger = appLogger;
     }
 
     public ValidationResult ValidateGameCreation(CreateGameRequest request)
     {
-        var errors = new List<string>();
-
-        // Validate creator name
-        if (string.IsNullOrWhiteSpace(request.CreatorName))
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
         {
-            errors.Add("Creator name is required");
-        }
-        else if (request.CreatorName.Length > 20)
-        {
-            errors.Add("Creator name must be 20 characters or less");
-        }
-        else if (request.CreatorName.Length < 2)
-        {
-            errors.Add("Creator name must be at least 2 characters");
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("ValidationService", nameof(ValidationService), nameof(ValidateGameCreation), request.ToParameters(), correlationId);
         }
 
-        // Validate game name
-        if (!string.IsNullOrEmpty(request.GameName) && request.GameName.Length > 50)
+        var stopwatch = Stopwatch.StartNew();
+        try
         {
-            errors.Add("Game name must be 50 characters or less");
-        }
+            var errors = new List<string>();
 
-        // Validate max players
-        if (request.MaxPlayers < 2 || request.MaxPlayers > 4)
-        {
-            errors.Add("Max players must be between 2 and 4");
-        }
+            // Validate creator name
+            if (string.IsNullOrWhiteSpace(request.CreatorName))
+            {
+                errors.Add("Creator name is required");
+                _appLogger?.LogBranchDecision("ValidationService", "CreatorNameValidation", "Empty", new { field = "CreatorName" }, correlationId);
+            }
+            else if (request.CreatorName.Length > 20)
+            {
+                errors.Add("Creator name must be 20 characters or less");
+                _appLogger?.LogBranchDecision("ValidationService", "CreatorNameValidation", "TooLong", new { length = request.CreatorName.Length, max = 20 }, correlationId);
+            }
+            else if (request.CreatorName.Length < 2)
+            {
+                errors.Add("Creator name must be at least 2 characters");
+                _appLogger?.LogBranchDecision("ValidationService", "CreatorNameValidation", "TooShort", new { length = request.CreatorName.Length, min = 2 }, correlationId);
+            }
 
-        return new ValidationResult
+            // Validate game name
+            if (!string.IsNullOrEmpty(request.GameName) && request.GameName.Length > 50)
+            {
+                errors.Add("Game name must be 50 characters or less");
+                _appLogger?.LogBranchDecision("ValidationService", "GameNameValidation", "TooLong", new { length = request.GameName.Length, max = 50 }, correlationId);
+            }
+
+            // Validate max players
+            if (request.MaxPlayers < 2 || request.MaxPlayers > 4)
+            {
+                errors.Add("Max players must be between 2 and 4");
+                _appLogger?.LogBranchDecision("ValidationService", "MaxPlayersValidation", "InvalidRange", new { maxPlayers = request.MaxPlayers }, correlationId);
+            }
+
+            var result = new ValidationResult
+            {
+                IsValid = errors.Count == 0,
+                Errors = errors
+            };
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("ValidationService", nameof(ValidationService), nameof(ValidateGameCreation), result, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                _appLogger.LogBranchDecision("ValidationService", "ValidationResult", result.IsValid ? "Valid" : "Invalid", new { errorCount = errors.Count }, correlationId);
+            }
+
+            return result;
+        }
+        catch (Exception ex)
         {
-            IsValid = errors.Count == 0,
-            Errors = errors
-        };
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("ValidationService", $"Exception in {nameof(ValidateGameCreation)}", ex, request.ToParameters(), correlationId);
+            }
+            throw;
+        }
     }
 
     public ValidationResult ValidateGameCreationWithCategories(CreateGameWithCategoriesRequest request)
@@ -119,9 +157,9 @@ public class ValidationService : IValidationService
         {
             errors.Add("Player name is required");
         }
-        else if (playerName.Length > 20)
+        else if (playerName.Length > 100)
         {
-            errors.Add("Player name must be 20 characters or less");
+            errors.Add("Player name must be 100 characters or less");
         }
         else if (playerName.Length < 2)
         {

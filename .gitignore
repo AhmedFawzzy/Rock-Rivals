@@ -422,3 +422,7 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+/.vs/ProjectEvaluation/rock rivals.metadata.v9.bin
+/.vs/ProjectEvaluation/rock rivals.projects.v9.bin
+/.vs/ProjectEvaluation/rock rivals.strings.v9.bin
+/Rock Rivals BackEnd/Properties/PublishProfiles/FolderProfile.pubxml.user

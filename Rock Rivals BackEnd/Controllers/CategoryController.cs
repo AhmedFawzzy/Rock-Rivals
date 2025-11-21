@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Rock_Rivals_BackEnd.Models.DTOs;
 using Rock_Rivals_BackEnd.Services.Interfaces;
+using Rock_Rivals_BackEnd.Extensions;
+using System.Diagnostics;
 
 namespace Rock_Rivals_BackEnd.Controllers;
 
@@ -10,11 +12,13 @@ public class CategoryController : ControllerBase
 {
     private readonly IQuestionService _questionService;
     private readonly IConfiguration _configuration;
+    private readonly IApplicationLogger? _appLogger;
 
-    public CategoryController(IQuestionService questionService, IConfiguration configuration)
+    public CategoryController(IQuestionService questionService, IConfiguration configuration, IApplicationLogger? appLogger = null)
     {
         _questionService = questionService;
         _configuration = configuration;
+        _appLogger = appLogger;
     }
 
     private string GetImageUrl(string? imageFileName)
@@ -28,6 +32,14 @@ public class CategoryController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<CategoryDto>>> GetAllCategories()
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("CategoryController", nameof(CategoryController), nameof(GetAllCategories), null, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var categories = await _questionService.GetAllCategoriesAsync();
@@ -47,10 +59,21 @@ public class CategoryController : ControllerBase
                 });
             }
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("CategoryController", nameof(CategoryController), nameof(GetAllCategories), new { count = categoryDtos.Count }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(categoryDtos);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("CategoryController", $"Exception in {nameof(GetAllCategories)}", ex, null, correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -58,11 +81,25 @@ public class CategoryController : ControllerBase
     [HttpGet("{categoryId}")]
     public async Task<ActionResult<CategoryDto>> GetCategory(int categoryId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("CategoryController", nameof(CategoryController), nameof(GetCategory), new Dictionary<string, object?> { ["categoryId"] = categoryId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var category = await _questionService.GetCategoryByIdAsync(categoryId);
             if (category == null)
             {
+                _appLogger?.LogBranchDecision("CategoryController", "CategoryFound", "NotFound", new { categoryId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("CategoryController", nameof(CategoryController), nameof(GetCategory), new { error = "Category not found" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return NotFound(new { error = "Category not found" });
             }
 
@@ -77,10 +114,21 @@ public class CategoryController : ControllerBase
                 ImageUrl = GetImageUrl(category.Image)
             };
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("CategoryController", nameof(CategoryController), nameof(GetCategory), new { categoryId = categoryDto.Id, questionCount = categoryDto.QuestionCount }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(categoryDto);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("CategoryController", $"Exception in {nameof(GetCategory)}", ex, new Dictionary<string, object?> { ["categoryId"] = categoryId }, correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -88,6 +136,14 @@ public class CategoryController : ControllerBase
     [HttpGet("{categoryId}/questions")]
     public async Task<ActionResult<List<QuestionDto>>> GetCategoryQuestions(int categoryId, [FromQuery] string? gameCode = null)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("CategoryController", nameof(CategoryController), nameof(GetCategoryQuestions), new Dictionary<string, object?> { ["categoryId"] = categoryId, ["gameCode"] = gameCode }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var questions = await _questionService.GetQuestionsByCategoryAsync(categoryId);
@@ -105,10 +161,21 @@ public class CategoryController : ControllerBase
                 IsUsed = !string.IsNullOrEmpty(gameCode) && _questionService.IsQuestionUsed(q.Id, gameCode)
             }).ToList();
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("CategoryController", nameof(CategoryController), nameof(GetCategoryQuestions), new { count = questionDtos.Count }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return Ok(questionDtos);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("CategoryController", $"Exception in {nameof(GetCategoryQuestions)}", ex, new Dictionary<string, object?> { ["categoryId"] = categoryId, ["gameCode"] = gameCode }, correlationId);
+            }
             return BadRequest(new { error = ex.Message });
         }
     }

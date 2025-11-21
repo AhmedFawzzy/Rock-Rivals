@@ -2,6 +2,7 @@ using Rock_Rivals_BackEnd.Data;
 using Rock_Rivals_BackEnd.Models.Questions;
 using Rock_Rivals_BackEnd.Services.Interfaces;
 using System.Data;
+using System.Diagnostics;
 
 namespace Rock_Rivals_BackEnd.Services;
 
@@ -11,13 +12,15 @@ public class QuestionService : IQuestionService
     private readonly IRockRivalsService _rockRivalsService;
     private readonly ILogger<QuestionService> _logger;
     private readonly IConfiguration _configuration;
+    private readonly IApplicationLogger? _appLogger;
 
-    public QuestionService(InMemoryStorage storage, IRockRivalsService rockRivalsService, ILogger<QuestionService> logger, IConfiguration configuration)
+    public QuestionService(InMemoryStorage storage, IRockRivalsService rockRivalsService, ILogger<QuestionService> logger, IConfiguration configuration, IApplicationLogger? appLogger = null)
     {
         _storage = storage;
         _rockRivalsService = rockRivalsService;
         _logger = logger;
         _configuration = configuration;
+        _appLogger = appLogger;
     }
 
     private string GetCategoryImageUrl(string? imageFileName)
@@ -37,6 +40,14 @@ public class QuestionService : IQuestionService
 
     public async Task<List<Category>> GetAllCategoriesAsync()
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("QuestionService", nameof(QuestionService), nameof(GetAllCategoriesAsync), null, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var categoriesData = await _rockRivalsService.GetActiveCategoriesAsync();
@@ -54,11 +65,22 @@ public class QuestionService : IQuestionService
                 });
             }
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetAllCategoriesAsync), new { count = categories.Count }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return categories;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error getting all categories from database");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("QuestionService", $"Exception in {nameof(GetAllCategoriesAsync)}", ex, null, correlationId);
+            }
             return new List<Category>();
         }
     }
@@ -71,6 +93,14 @@ public class QuestionService : IQuestionService
 
     public async Task<Category?> GetCategoryByIdAsync(int categoryId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("QuestionService", nameof(QuestionService), nameof(GetCategoryByIdAsync), new Dictionary<string, object?> { ["categoryId"] = categoryId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var categoryData = await _rockRivalsService.GetCategoryByIdAsync(categoryId);
@@ -79,20 +109,40 @@ public class QuestionService : IQuestionService
             {
                 var row = categoryData.Rows[0];
                 var imageFileName = row["image"]?.ToString();
-                return new Category
+                var result = new Category
                 {
                     Id = Convert.ToInt32(row["id"]),
                     Name = row["title"]?.ToString() ?? "",
                     Description = row["description"]?.ToString() ?? "",
                     Image = GetCategoryImageUrl(imageFileName)
                 };
+
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetCategoryByIdAsync), new { categoryId = result.Id, name = result.Name }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
+
+                return result;
+            }
+
+            _appLogger?.LogBranchDecision("QuestionService", "CategoryFound", "NotFound", new { categoryId }, correlationId);
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetCategoryByIdAsync), null, stopwatch.Elapsed.TotalMilliseconds, correlationId);
             }
 
             return null;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error getting category by ID from database");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("QuestionService", $"Exception in {nameof(GetCategoryByIdAsync)}", ex, new Dictionary<string, object?> { ["categoryId"] = categoryId }, correlationId);
+            }
             return null;
         }
     }
@@ -105,6 +155,14 @@ public class QuestionService : IQuestionService
 
     public async Task<List<QuestionCard>> GetQuestionsByCategoryAsync(int categoryId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("QuestionService", nameof(QuestionService), nameof(GetQuestionsByCategoryAsync), new Dictionary<string, object?> { ["categoryId"] = categoryId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var questionsData = await _rockRivalsService.GetQuestionsByCategoryAsync(categoryId);
@@ -147,11 +205,22 @@ public class QuestionService : IQuestionService
                 });
             }
 
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetQuestionsByCategoryAsync), new { count = questions.Count }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
             return questions;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error getting questions by category from database");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("QuestionService", $"Exception in {nameof(GetQuestionsByCategoryAsync)}", ex, new Dictionary<string, object?> { ["categoryId"] = categoryId }, correlationId);
+            }
             return new List<QuestionCard>();
         }
     }
@@ -164,6 +233,14 @@ public class QuestionService : IQuestionService
 
     public async Task<QuestionCard?> GetQuestionByIdAsync(int questionId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("QuestionService", nameof(QuestionService), nameof(GetQuestionByIdAsync), new Dictionary<string, object?> { ["questionId"] = questionId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var questionData = await _rockRivalsService.GetQuestionByIdAsync(questionId);
@@ -194,7 +271,7 @@ public class QuestionService : IQuestionService
                     }
                 }
 
-                return new QuestionCard
+                var result = new QuestionCard
                 {
                     Id = questionId,
                     CategoryId = Convert.ToInt32(row["category_id"]),
@@ -203,13 +280,33 @@ public class QuestionService : IQuestionService
                     CorrectAnswerIndex = correctAnswerIndex,
                     Points = Convert.ToInt32(row["points"])
                 };
+
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetQuestionByIdAsync), new { questionId = result.Id, categoryId = result.CategoryId }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
+
+                return result;
+            }
+
+            _appLogger?.LogBranchDecision("QuestionService", "QuestionFound", "NotFound", new { questionId }, correlationId);
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetQuestionByIdAsync), null, stopwatch.Elapsed.TotalMilliseconds, correlationId);
             }
 
             return null;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error getting question by ID from database");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("QuestionService", $"Exception in {nameof(GetQuestionByIdAsync)}", ex, new Dictionary<string, object?> { ["questionId"] = questionId }, correlationId);
+            }
             return null;
         }
     }
@@ -222,20 +319,49 @@ public class QuestionService : IQuestionService
 
     public async Task<QuestionCard?> GetRandomQuestionFromCategoryAsync(int categoryId, List<int> usedQuestionIds)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("QuestionService", nameof(QuestionService), nameof(GetRandomQuestionFromCategoryAsync), new Dictionary<string, object?> { ["categoryId"] = categoryId, ["usedCount"] = usedQuestionIds.Count }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var allQuestions = await GetQuestionsByCategoryAsync(categoryId);
             var availableQuestions = allQuestions.Where(q => !usedQuestionIds.Contains(q.Id)).ToList();
 
             if (availableQuestions.Count == 0)
+            {
+                _appLogger?.LogBranchDecision("QuestionService", "AvailableQuestions", "None", new { categoryId, totalQuestions = allQuestions.Count, usedCount = usedQuestionIds.Count }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetRandomQuestionFromCategoryAsync), null, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
                 return null;
+            }
 
             var random = new Random();
-            return availableQuestions[random.Next(availableQuestions.Count)];
+            var result = availableQuestions[random.Next(availableQuestions.Count)];
+            
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetRandomQuestionFromCategoryAsync), new { questionId = result.Id, availableCount = availableQuestions.Count }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return result;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error getting random question from category");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("QuestionService", $"Exception in {nameof(GetRandomQuestionFromCategoryAsync)}", ex, new Dictionary<string, object?> { ["categoryId"] = categoryId }, correlationId);
+            }
             return null;
         }
     }
@@ -248,35 +374,125 @@ public class QuestionService : IQuestionService
 
     private async Task<DataTable> GetQuestionOptionsByQuestionIdAsync(int questionId)
     {
+        var correlationId = _appLogger?.GetCurrentCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.LogMethodEntry("QuestionService", nameof(QuestionService), nameof(GetQuestionOptionsByQuestionIdAsync), new Dictionary<string, object?> { ["questionId"] = questionId }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
         try
         {
-            return await _rockRivalsService.GetQuestionOptionsByQuestionIdAsync(questionId);
+            var result = await _rockRivalsService.GetQuestionOptionsByQuestionIdAsync(questionId);
+            stopwatch.Stop();
+            
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(GetQuestionOptionsByQuestionIdAsync), new { rowCount = result.Rows.Count }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return result;
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             _logger.LogError(ex, "Error getting question options by question ID");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("QuestionService", $"Exception in {nameof(GetQuestionOptionsByQuestionIdAsync)}", ex, new Dictionary<string, object?> { ["questionId"] = questionId }, correlationId);
+            }
             return new DataTable();
         }
     }
 
     public bool MarkQuestionAsUsed(int questionId, string gameCode)
     {
-        var gameRoom = _storage.GetGameRoom(gameCode);
-        if (gameRoom == null) return false;
-
-        if (!gameRoom.UsedQuestionIds.Contains(questionId))
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
         {
-            gameRoom.UsedQuestionIds.Add(questionId);
-            _storage.UpdateGameRoom(gameRoom);
-            return true;
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("QuestionService", nameof(QuestionService), nameof(MarkQuestionAsUsed), new Dictionary<string, object?> { ["questionId"] = questionId, ["gameCode"] = gameCode }, correlationId);
         }
 
-        return false;
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            var gameRoom = _storage.GetGameRoom(gameCode);
+            if (gameRoom == null)
+            {
+                _appLogger?.LogBranchDecision("QuestionService", "GameRoomExists", "NotFound", new { gameCode }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(MarkQuestionAsUsed), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
+                return false;
+            }
+
+            if (!gameRoom.UsedQuestionIds.Contains(questionId))
+            {
+                gameRoom.UsedQuestionIds.Add(questionId);
+                _storage.UpdateGameRoom(gameRoom);
+                _appLogger?.LogStateChange("QuestionService", "QuestionMarkedAsUsed", null, new { questionId, gameCode }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(MarkQuestionAsUsed), true, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
+                return true;
+            }
+
+            _appLogger?.LogBranchDecision("QuestionService", "QuestionAlreadyUsed", "AlreadyUsed", new { questionId, gameCode }, correlationId);
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(MarkQuestionAsUsed), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("QuestionService", $"Exception in {nameof(MarkQuestionAsUsed)}", ex, new Dictionary<string, object?> { ["questionId"] = questionId, ["gameCode"] = gameCode }, correlationId);
+            }
+            throw;
+        }
     }
 
     public bool IsQuestionUsed(int questionId, string gameCode)
     {
-        var gameRoom = _storage.GetGameRoom(gameCode);
-        return gameRoom?.UsedQuestionIds.Contains(questionId) ?? false;
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("QuestionService", nameof(QuestionService), nameof(IsQuestionUsed), new Dictionary<string, object?> { ["questionId"] = questionId, ["gameCode"] = gameCode }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            var gameRoom = _storage.GetGameRoom(gameCode);
+            var result = gameRoom?.UsedQuestionIds.Contains(questionId) ?? false;
+            stopwatch.Stop();
+            
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("QuestionService", nameof(QuestionService), nameof(IsQuestionUsed), result, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("QuestionService", $"Exception in {nameof(IsQuestionUsed)}", ex, new Dictionary<string, object?> { ["questionId"] = questionId, ["gameCode"] = gameCode }, correlationId);
+            }
+            throw;
+        }
     }
 } 
