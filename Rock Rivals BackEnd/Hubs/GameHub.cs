@@ -154,7 +154,8 @@ public class GameHub : Hub
                     {
                         GameRoom = await gameRoomDtoTask,
                         CurrentPlayer = await currentPlayerTask,
-                        CategoriesWithQuestions = await categoriesTask
+                        CategoriesWithQuestions = await categoriesTask,
+                        PausedDuration = ReadingTimeDuration
                     });
                     
                     var completeTime = DateTime.UtcNow;
@@ -390,7 +391,8 @@ public class GameHub : Hub
                             {
                                 GameRoom = existingGameRoomDto,
                                 CurrentPlayer = existingCurrentPlayer,
-                                CategoriesWithQuestions = existingCategoriesWithQuestions
+                                CategoriesWithQuestions = existingCategoriesWithQuestions,
+                                PausedDuration = ReadingTimeDuration
                             });
                             
                             // Send current game state to the reconnected player
@@ -555,7 +557,8 @@ public class GameHub : Hub
             {
                 GameRoom = gameRoomDto,
                 CurrentPlayer = currentPlayer,
-                CategoriesWithQuestions = categoriesWithQuestions
+                CategoriesWithQuestions = categoriesWithQuestions,
+                PausedDuration = ReadingTimeDuration
             });
             
             // Check if all players have joined - if so, start the auto-start timer
@@ -1038,7 +1041,8 @@ public class GameHub : Hub
             }).ToList(),
             NoOneAnsweredCorrectly = false,
             PlayerContinues = true,
-            ContinuingPlayerName = player.Name
+            ContinuingPlayerName = player.Name,
+            CurrentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode)
         };
 
         await Clients.Group(gameCode).SendAsync("QuestionEnded", results);
@@ -1100,7 +1104,8 @@ public class GameHub : Hub
                 Score = p.Score
             }).ToList(),
             NoOneAnsweredCorrectly = noOneAnsweredCorrectly,
-            PlayerContinues = false
+            PlayerContinues = false,
+            CurrentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode)
         };
 
         await Clients.Group(gameCode).SendAsync("QuestionEnded", results);
@@ -1262,7 +1267,9 @@ public class GameHub : Hub
                 {
                     GameRoom = gameRoomDto,
                     CurrentPlayer = currentPlayer,
-                    CategoriesWithQuestions = categoriesWithQuestions
+                    CategoriesWithQuestions = categoriesWithQuestions,
+                    PausedDuration = ReadingTimeDuration
+
                 });
             }
                 

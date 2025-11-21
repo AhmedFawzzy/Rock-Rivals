@@ -959,7 +959,8 @@ public class GameStateService : IGameStateService
             }).ToList(),
             NoOneAnsweredCorrectly = !gameRoom.GameState.PlayerAnswers.Values.Any(answer => answer == question.CorrectAnswerIndex),
             PlayerContinues = playerContinues,
-            ContinuingPlayerName = playerContinues ? gameRoom.Players.FirstOrDefault(p => p.Id == continuingPlayerId)?.Name : ""
+            ContinuingPlayerName = playerContinues ? gameRoom.Players.FirstOrDefault(p => p.Id == continuingPlayerId)?.Name : "",
+            CurrentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode)
         };
 
         await _hubContext.Clients.Group(gameCode).SendAsync("QuestionEnded", results);
@@ -973,7 +974,8 @@ public class GameStateService : IGameStateService
         {
             GameRoom = gameRoomDto,
             CurrentPlayer = currentPlayer,
-            CategoriesWithQuestions = categoriesWithQuestions
+            CategoriesWithQuestions = categoriesWithQuestions,
+            PausedDuration = ReadingTimeDuration
         });
 
         // Wait for results to be displayed
@@ -1214,7 +1216,8 @@ public class GameStateService : IGameStateService
         {
             GameRoom = gameRoomDto,
             CurrentPlayer = currentPlayer,
-            CategoriesWithQuestions = categoriesWithQuestions
+            CategoriesWithQuestions = categoriesWithQuestions,
+            PausedDuration = ReadingTimeDuration
         });
     }
 
@@ -1455,7 +1458,8 @@ public class GameStateService : IGameStateService
         {
             GameRoom = gameRoomDto,
             CurrentPlayer = currentPlayer,
-            CategoriesWithQuestions = categoriesWithQuestions
+            CategoriesWithQuestions = categoriesWithQuestions,
+            PausedDuration = ReadingTimeDuration
         });
 
         _logger.LogInformation($"Game {gameCode} ended. Winner(s): {string.Join(", ", winners.Select(w => w.PlayerName))}");
