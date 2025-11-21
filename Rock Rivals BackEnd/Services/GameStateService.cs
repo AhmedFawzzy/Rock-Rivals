@@ -478,8 +478,8 @@ public class GameStateService : IGameStateService
 
         if (isCorrect)
         {
-            // Player answered correctly - they continue
-            await EndQuestion(gameCode, true, playerId);
+            // Player answered correctly - end question and advance to next player
+            await EndQuestion(gameCode, false);
         }
         else
         {
@@ -774,17 +774,45 @@ public class GameStateService : IGameStateService
 
             _logger.LogInformation($"Player {player.Name} removed from game {gameCode}. Players remaining: {gameRoom.Players.Count}");
             
-            // Check if creator left - cancel game
-            if (player.IsCreator && gameRoom.Players.Count > 0)
+            // Check if creator left - assign new creator if other players exist
+            if (player.IsCreator)
             {
-                _logger.LogInformation($"Creator left waiting room {gameCode}, cancelling game");
-                await _hubContext.Clients.Group(gameCode).SendAsync("GameCancelled", new
+                if (gameRoom.Players.Count > 0)
                 {
-                    GameCode = gameCode,
-                    Reason = "Creator left the game",
-                    Timestamp = DateTime.UtcNow
-                });
-                _storage.RemoveGameRoom(gameCode);
+                    // Assign the next player (by JoinOrder) as the new creator
+                    var newCreator = gameRoom.Players.OrderBy(p => p.JoinOrder).First();
+                    newCreator.IsCreator = true;
+                    gameRoom.CreatorId = newCreator.Id;
+                    _storage.UpdatePlayer(newCreator);
+                    _storage.UpdateGameRoom(gameRoom);
+                    
+                    _logger.LogInformation($"Creator left waiting room {gameCode}, assigned new creator: {newCreator.Name} (ID: {newCreator.Id})");
+                    
+                    // Notify all players about the new creator
+                    await _hubContext.Clients.Group(gameCode).SendAsync("CreatorChanged", new
+                    {
+                        GameCode = gameCode,
+                        NewCreatorId = newCreator.Id,
+                        NewCreatorName = newCreator.Name,
+                        Reason = "Previous creator left the game",
+                        Timestamp = DateTime.UtcNow
+                    });
+                    
+                    // Send updated game room to reflect the new creator
+                    await SendGameRoomUpdate(gameCode);
+                }
+                else
+                {
+                    // No players left, cancel the game
+                    _logger.LogInformation($"Creator left waiting room {gameCode} and no players remaining, cancelling game");
+                    await _hubContext.Clients.Group(gameCode).SendAsync("GameCancelled", new
+                    {
+                        GameCode = gameCode,
+                        Reason = "Creator left the game and no players remaining",
+                        Timestamp = DateTime.UtcNow
+                    });
+                    _storage.RemoveGameRoom(gameCode);
+                }
             }
         }
         else if (gameRoom.Status == GameStatus.InProgress)
