@@ -1042,7 +1042,7 @@ public class GameHub : Hub
             NoOneAnsweredCorrectly = false,
             PlayerContinues = true,
             ContinuingPlayerName = player.Name,
-            CurrentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode)
+            CurrentPlayer = await _gameService.GetNextPlayerAsync(gameCode)
         };
 
         await Clients.Group(gameCode).SendAsync("QuestionEnded", results);
@@ -1105,7 +1105,7 @@ public class GameHub : Hub
             }).ToList(),
             NoOneAnsweredCorrectly = noOneAnsweredCorrectly,
             PlayerContinues = false,
-            CurrentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode)
+            CurrentPlayer = await _gameService.GetNextPlayerAsync(gameCode)
         };
 
         await Clients.Group(gameCode).SendAsync("QuestionEnded", results);

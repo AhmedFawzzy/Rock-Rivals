@@ -14,6 +14,7 @@ public interface IGameService
     Task<bool> LeaveGameAsync(string gameCode, string playerId);
     string GenerateUniqueGameCode();
     Task<Player?> GetCurrentPlayerAsync(string gameCode);
+    Task<Player?> GetNextPlayerAsync(string gameCode);
     Task<bool> AdvanceTurnAsync(string gameCode);
     Task<bool> IsPlayerTurnAsync(string gameCode, string playerId);
 } 

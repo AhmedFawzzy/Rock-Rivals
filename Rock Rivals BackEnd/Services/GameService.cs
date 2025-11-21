@@ -365,6 +365,18 @@ public class GameService : IGameService
         );
     }
 
+    public async Task<Player?> GetNextPlayerAsync(string gameCode)
+    {
+        var gameRoom = _storage.GetGameRoom(gameCode);
+        if (gameRoom == null) return null;
+
+        var currentPlayer = await GetCurrentPlayerAsync(gameCode);
+        if (currentPlayer == null) return null;
+
+        var nextPlayerIndex = (currentPlayer.JoinOrder + 1) % gameRoom.Players.Count;
+        return gameRoom.Players.FirstOrDefault(p => p.JoinOrder == nextPlayerIndex);
+    }
+
     public async Task<bool> AdvanceTurnAsync(string gameCode)
     {
         var gameRoom = _storage.GetGameRoom(gameCode);
