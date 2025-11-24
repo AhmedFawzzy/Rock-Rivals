@@ -426,3 +426,5 @@ FodyWeavers.xsd
 /.vs/ProjectEvaluation/rock rivals.projects.v9.bin
 /.vs/ProjectEvaluation/rock rivals.strings.v9.bin
 /Rock Rivals BackEnd/Properties/PublishProfiles/FolderProfile.pubxml.user
+
+GameLogs/*.json

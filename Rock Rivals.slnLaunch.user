@@ -5,12 +5,12 @@
       {
         "Path": "Rock Rivals BackEnd\\Rock Rivals BackEnd.csproj",
         "Action": "Start",
-        "DebugTarget": "http"
+        "DebugTarget": "https"
       },
       {
         "Path": "Rock Rivals Client\\Rock Rivals Client.csproj",
         "Action": "Start",
-        "DebugTarget": "http"
+        "DebugTarget": "https"
       }
     ]
   }

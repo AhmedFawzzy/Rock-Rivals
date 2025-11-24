@@ -380,9 +380,13 @@ public class GameService : IGameService
     public async Task<bool> AdvanceTurnAsync(string gameCode)
     {
         var gameRoom = _storage.GetGameRoom(gameCode);
-        if (gameRoom == null) return false;
+        if (gameRoom == null)
+        {
+            Console.WriteLine($"AdvanceTurnAsync: GameRoom not found for gameCode={gameCode}");
+            return false;
+        }
 
-        // Get all active (non-disconnected) players
+        // Only consider active (connected) players
         var activePlayers = gameRoom.Players
             .Where(p => p.Status != PlayerStatus.Disconnected)
             .OrderBy(p => p.JoinOrder)
@@ -391,25 +395,28 @@ public class GameService : IGameService
         if (activePlayers.Count == 0)
         {
             Console.WriteLine($"AdvanceTurnAsync: No active players in game {gameCode}, cannot advance turn");
-            // All players disconnected - game should end
             return false;
         }
 
-        // Find current player's index among active players
-        var currentPlayerIndex = activePlayers.FindIndex(p => p.Id == gameRoom.GameState.CurrentPlayerId);
-        
-        if (currentPlayerIndex == -1)
+        // Find index of current turn owner in active list
+        var turnOwnerIndex = activePlayers.FindIndex(p => p.Id == gameRoom.GameState.TurnOwnerId);
+
+        if (turnOwnerIndex == -1)
         {
-            // Current player not found in active players (might be disconnected)
-            // Start from the first active player
-            Console.WriteLine($"AdvanceTurnAsync: Current player not in active list, starting from first active player in game {gameCode}");
-            gameRoom.GameState.CurrentPlayerId = activePlayers[0].Id;
+            // Fallback: if TurnOwnerId is null or not active, start from first active player
+            Console.WriteLine($"AdvanceTurnAsync: Turn owner not in active list, starting from first active player in game {gameCode}");
+            var first = activePlayers[0];
+            gameRoom.GameState.TurnOwnerId = first.Id;
+            gameRoom.GameState.CurrentPlayerId = first.Id;
         }
         else
         {
-            // Move to next active player
-            var nextPlayerIndex = (currentPlayerIndex + 1) % activePlayers.Count;
-            gameRoom.GameState.CurrentPlayerId = activePlayers[nextPlayerIndex].Id;
+            // Normal rotation: move to next active player, wrap around
+            var nextPlayerIndex = (turnOwnerIndex + 1) % activePlayers.Count;
+            var nextOwner = activePlayers[nextPlayerIndex];
+
+            gameRoom.GameState.TurnOwnerId = nextOwner.Id;
+            gameRoom.GameState.CurrentPlayerId = nextOwner.Id;
         }
 
         gameRoom.GameState.TurnStartTime = DateTime.UtcNow;
@@ -417,10 +424,15 @@ public class GameService : IGameService
         gameRoom.CurrentTurn++;
 
         _storage.UpdateGameRoom(gameRoom);
-        
-        Console.WriteLine($"AdvanceTurnAsync: Advanced turn to player {gameRoom.GameState.CurrentPlayerId} in game {gameCode}. Active players: {activePlayers.Count}, Total players: {gameRoom.Players.Count}");
+
+        Console.WriteLine(
+            $"AdvanceTurnAsync: Advanced turn to owner {gameRoom.GameState.TurnOwnerId} " +
+            $"(current player={gameRoom.GameState.CurrentPlayerId}) in game {gameCode}. " +
+            $"Active players: {activePlayers.Count}, Total players: {gameRoom.Players.Count}");
+
         return await Task.FromResult(true);
     }
+
 
     public async Task<bool> IsPlayerTurnAsync(string gameCode, string playerId)
     {

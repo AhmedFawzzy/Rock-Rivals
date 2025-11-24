@@ -846,14 +846,14 @@ public class GameHubService : IAsyncDisposable
         }
     }
 
-    public async Task NotifyPlayerTimeoutAsync(string gameCode)
+    public async Task NotifyPlayerTimeoutAsync(string gameCode, string? phase = null, string? currentPlayerId = null)
     {
         if (_hubConnection is not null)
         {
             try
             {
-                await _hubConnection.SendAsync("NotifyPlayerTimeout", gameCode);
-                Console.WriteLine($"GameHubService: Notified server of player timeout for game {gameCode}");
+                await _hubConnection.SendAsync("NotifyPlayerTimeout", gameCode, phase, currentPlayerId);
+                Console.WriteLine($"GameHubService: Notified server of player timeout for game {gameCode}, phase: {phase ?? "null"}, currentPlayerId: {currentPlayerId ?? "null"}");
             }
             catch (Exception ex)
             {
