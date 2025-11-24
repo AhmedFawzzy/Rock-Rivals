@@ -827,8 +827,8 @@
                         {
                             try
                             {
-                                Console.WriteLine($"GamePlay: Calling NotifyPlayerTimeoutAsync for game {gameCode}");
-                                await GameHub.NotifyPlayerTimeoutAsync(gameCode);
+                                Console.WriteLine($"GamePlay: Calling NotifyPlayerTimeoutAsync for game {gameCode}, phase: {currentPhase}, currentPlayerId: {currentPlayerId}");
+                                await GameHub.NotifyPlayerTimeoutAsync(gameCode, "Waiting for Question Selection", currentPlayerId);
                                 Console.WriteLine($"GamePlay: Successfully notified server of timeout for player {timerPlayerId} in game {gameCode}");
                             }
                             catch (Exception ex)

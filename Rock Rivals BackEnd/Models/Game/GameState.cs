@@ -2,6 +2,8 @@ namespace Rock_Rivals_BackEnd.Models.Game;
 
 public class GameState
 {
+    public string? TurnOwnerId { get; set; } // NEW: Who selected the question (fixed rotation)
+    public int TurnStreak { get; set; } = 0;
     public string CurrentPlayerId { get; set; } = string.Empty;
     public DateTime TurnStartTime { get; set; } = DateTime.UtcNow;
     public bool QuestionInProgress { get; set; } = false;
@@ -25,4 +27,4 @@ public class GameState
     
     // Track all player answers across all questions for sync purposes
     public Dictionary<int, Dictionary<string, int>> AllPlayerAnswers { get; set; } = new();
-} 
+}

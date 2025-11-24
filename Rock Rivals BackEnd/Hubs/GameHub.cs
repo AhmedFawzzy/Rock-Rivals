@@ -49,6 +49,26 @@ public class GameHub : Hub
         return $"https://www.rockrivals.app{imageFileName}";
     }
 
+    /// <summary>
+    /// Helper method to get current phase and player ID for event payloads
+    /// </summary>
+    private (string Phase, string? Index) GetEventStateInfo(string gameCode)
+    {
+        var gameRoom = _storage.GetGameRoom(gameCode);
+        if (gameRoom == null)
+        {
+            return (Phase: "", Index: null);
+        }
+
+        var phase = gameRoom.GameState.CurrentGameStateId.HasValue
+            ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value) ?? ""
+            : "";
+
+        var index = gameRoom.GameState.CurrentPlayerId;
+
+        return (Phase: phase, Index: index);
+    }
+
     private async Task<Models.DTOs.GameRoomDto> MapToGameRoomDtoAsync(Rock_Rivals_BackEnd.Models.Game.GameRoom gameRoom)
     {
         var categoryDtos = new List<Models.DTOs.CategoryDto>();
@@ -462,8 +482,8 @@ public class GameHub : Hub
                                             Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
                                             CorrectAnswerIndex = question.CorrectAnswerIndex,
                                             Points = question.Points,
-                                            IsUsed = true,
-                                            Phase = currentStateName ?? ""
+                                            Phase = currentStateName ?? "",
+                                            IsUsed = true
                                         });
                                     }
                                 }
@@ -708,8 +728,8 @@ public class GameHub : Hub
                             Answers = question.Answers.Select(a => new { Id = a.Id, Text = a.Text, IsCorrect = a.IsCorrect }).ToList(),
                             CorrectAnswerIndex = question.CorrectAnswerIndex,
                             Points = question.Points,
-                            IsUsed = true, // Question is being used now
-                            Phase = currentStateName ?? ""
+                            Phase = currentStateName ?? "",
+                            IsUsed = true // Question is being used now
                         };
 
                         await Clients.Caller.SendAsync("QuestionSelected", questionForClients);
@@ -1282,7 +1302,7 @@ public class GameHub : Hub
         }
     }
 
-    public async Task NotifyPlayerTimeout(string gameCode, string? phase = null)
+    public async Task NotifyPlayerTimeout(string gameCode, string? phase = null, string? currentPlayerId = null)
     {
         try
         {
@@ -1338,36 +1358,52 @@ public class GameHub : Hub
             }
 
             // Validate client phase matches server state name to prevent race conditions
-            if (!string.IsNullOrEmpty(phase))
-            {
-                var serverStateName = gameRoom.GameState.CurrentGameStateId.HasValue
-                    ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value)
-                    : null;
+            //if (!string.IsNullOrEmpty(phase))
+            //{
+            //    var serverStateName = gameRoom.GameState.CurrentGameStateId.HasValue
+            //        ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value)
+            //        : null;
                 
-                if (!string.IsNullOrEmpty(serverStateName) && phase != serverStateName)
-                {
-                    _logger.LogInformation($"NotifyPlayerTimeout: Phase mismatch for player {player.Name} in game {gameCode}. Client phase: {phase}, Server state: {serverStateName}. Ignoring timeout notification.");
-                    return; // Silent ignore - state has changed, timeout is no longer valid
-                }
+            //    if (!string.IsNullOrEmpty(serverStateName) && phase != serverStateName)
+            //    {
+            //        _logger.LogInformation($"NotifyPlayerTimeout: Phase mismatch for player {player.Name} in game {gameCode}. Client phase: {phase}, Server state: {serverStateName}. Ignoring timeout notification.");
+            //        return; // Silent ignore - state has changed, timeout is no longer valid
+            //    }
+            //}
+
+            // Validate that the currentPlayerId from client matches the server's current player
+            // This prevents processing stale timeout notifications when the turn has already changed
+            if (!string.IsNullOrEmpty(currentPlayerId) && currentPlayerId != gameRoom.GameState.CurrentPlayerId)
+            {
+                _logger.LogInformation($"NotifyPlayerTimeout: CurrentPlayerId mismatch in game {gameCode}. Client currentPlayerId: {currentPlayerId}, Server currentPlayerId: {gameRoom.GameState.CurrentPlayerId}. Ignoring timeout notification.");
+                return; // Silent ignore - client has stale state, timeout is no longer valid
             }
+
+            // CRITICAL: Immediately mark this timeout as being processed by clearing CurrentPlayerId
+            // This prevents a second concurrent timeout notification from passing the validation above
+            // The actual new CurrentPlayerId will be set by StartNewTurn() or ProcessTimeoutAsIncorrectAnswer()
+            var originalCurrentPlayerId = gameRoom.GameState.CurrentPlayerId;
+            gameRoom.GameState.CurrentPlayerId = null; // Temporarily clear to block concurrent timeouts
+            _storage.UpdateGameRoom(gameRoom);
+            _logger.LogInformation($"NotifyPlayerTimeout: Marked timeout as processing for player {originalCurrentPlayerId} in game {gameCode}");
 
             // Determine which player's timeout to process
             // If the calling player is not the current player, process timeout for the current player instead
             // This allows any player to trigger timeout advancement when the current player's timer expires
             string playerIdToProcess;
-            if (gameRoom.GameState.CurrentPlayerId != player.Id)
+            if (originalCurrentPlayerId != player.Id)
             {
                 // Calling player is not the current player - process timeout for the current player
-                if (string.IsNullOrEmpty(gameRoom.GameState.CurrentPlayerId))
+                if (string.IsNullOrEmpty(originalCurrentPlayerId))
                 {
                     _logger.LogWarning($"Player {player.Name} tried to notify timeout but there is no current player in game {gameCode}");
                     return;
                 }
                 
-                var currentPlayer = gameRoom.Players.FirstOrDefault(p => p.Id == gameRoom.GameState.CurrentPlayerId);
+                var currentPlayer = gameRoom.Players.FirstOrDefault(p => p.Id == originalCurrentPlayerId);
                 if (currentPlayer == null)
                 {
-                    _logger.LogWarning($"Player {player.Name} tried to notify timeout but current player {gameRoom.GameState.CurrentPlayerId} not found in game {gameCode}");
+                    _logger.LogWarning($"Player {player.Name} tried to notify timeout but current player {originalCurrentPlayerId} not found in game {gameCode}");
                     return;
                 }
                 
@@ -1386,12 +1422,12 @@ public class GameHub : Hub
             var currentStateId = gameRoom.GameState.CurrentGameStateId;
 
             string timeoutType;
-            if (currentStateId == selectingQuestionStateId)
+            if (phase == "Waiting for Question Selection")
             {
                 // We're in question selection phase
                 timeoutType = "QuestionSelection";
             }
-            else if (currentStateId == answeringQuestionStateId)
+            else if (phase == "Waiting for Answer")
             {
                 // We're in answer phase
                 timeoutType = "Answer";
