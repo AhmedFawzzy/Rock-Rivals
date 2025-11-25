@@ -717,6 +717,8 @@ public class GameStateService : IGameStateService
             Index = gameRoom.GameState.TurnOwnerId
         });
 
+        await Task.Delay(UIFeedbackDelay * 1000);
+
             // Award points if correct
         if (isCorrect)
         {
@@ -1062,6 +1064,7 @@ public class GameStateService : IGameStateService
 
         // Send final result for this question
         var stateInfo7 = GetEventStateInfo(gameCode);
+        var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
         var resultsWithState = new
         {
             results.Question,
@@ -1070,6 +1073,7 @@ public class GameStateService : IGameStateService
             results.PlayerAnswers,
             results.UpdatedScores,
             results.NoOneAnsweredCorrectly,
+            CurrentPlayer = currentPlayer,
             Phase = stateInfo7.Phase,
             Index = stateInfo7.Index
         };
@@ -1383,7 +1387,7 @@ public class GameStateService : IGameStateService
                     TimeLimit = AnswerPhaseDuration,
                     Duration = AnswerPhaseDuration, // Duration in seconds for client timer
                     Phase = stateInfo8.Phase,
-                    Index = gameRoom.GameState.TurnOwnerId
+                    Index = gameRoom.GameState.CurrentPlayerId
                 });
                 
                 _logger.LogInformation($"Sent NextPlayerTurn event for player {nextPlayer.Name} in game {gameCode}");

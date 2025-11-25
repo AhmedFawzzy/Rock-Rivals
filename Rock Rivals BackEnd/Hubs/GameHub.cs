@@ -951,7 +951,7 @@ public class GameHub : Hub
             {
                 var answerPhaseDuration = AnswerPhaseDuration;
                 var gracePeriodSeconds = 2;
-                var allowedTime = gameRoom.GameState.QuestionStartTime.AddSeconds(answerPhaseDuration + gracePeriodSeconds);
+                var allowedTime = gameRoom.GameState.QuestionStartTime.AddSeconds(answerPhaseDuration + gracePeriodSeconds+ ReadingTimeDuration);
                 var currentTime = DateTime.UtcNow;
 
                 if (currentTime > allowedTime)
