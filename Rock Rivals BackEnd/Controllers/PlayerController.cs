@@ -155,7 +155,7 @@ public class PlayerController : ControllerBase
             }
 
             // Call leave game with player status 2 (Left)
-            var result = await _rockRivalsService.LeaveGamePlayerAsync(gameCode, playerId, 2);
+            var result = await _rockRivalsService.LeaveGamePlayerAsync(gameCode, playerId, 4);
             
             if (!result)
             {
