@@ -17,12 +17,14 @@ public class GameHub : Hub
     private readonly ITimerMappingService _timerMapping;
     private readonly IGameStateLogger _gameStateLogger;
     private readonly IGameStateMappingService _gameStateMapping;
+    private readonly ICacheToDatabaseSyncService? _syncService;
 
     public GameHub(IGameService gameService, IPlayerService playerService, 
                    IQuestionService questionService, IValidationService validationService,
                    IGameStateService gameStateService,
                    InMemoryStorage storage, ILogger<GameHub> logger, ITimerMappingService timerMapping,
-                   IGameStateLogger gameStateLogger, IGameStateMappingService gameStateMapping)
+                   IGameStateLogger gameStateLogger, IGameStateMappingService gameStateMapping,
+                   ICacheToDatabaseSyncService? syncService = null)
     {
         _gameService = gameService;
         _playerService = playerService;
@@ -34,6 +36,7 @@ public class GameHub : Hub
         _timerMapping = timerMapping;
         _gameStateLogger = gameStateLogger;
         _gameStateMapping = gameStateMapping;
+        _syncService = syncService;
     }
 
     // Timer durations from database
@@ -894,6 +897,21 @@ public class GameHub : Hub
                     CategoriesWithQuestions = categoriesWithQuestions,
                     PausedDuration = ReadingTimeDuration
                 });
+
+                // Sync game data to database when game starts
+                if (_syncService != null)
+                {
+                    try
+                    {
+                        await _syncService.SyncGameRoomAsync(gameCode);
+                        _logger.LogInformation($"Successfully synced game {gameCode} to database on game start");
+                    }
+                    catch (Exception syncEx)
+                    {
+                        _logger.LogError(syncEx, $"Error syncing game {gameCode} to database on game start");
+                        // Don't fail the game start if sync fails - it can be synced later
+                    }
+                }
 
                 // Use the new game state service to start the first turn (creator starts)
                 await _gameStateService.StartFirstTurn(gameCode);

@@ -696,7 +696,7 @@ public class RockRivalsService : IRockRivalsService
             var parameters = new Dictionary<string, object>
             {
                 { "@action", "leave-game" },
-                { "@id", 0 }, // Required by SP validation
+                { "@id", 1 }, // Required by SP validation
                 { "@code", gameCode },
                 { "@player_id", playerId },
                 { "@player_status", playerStatus }
