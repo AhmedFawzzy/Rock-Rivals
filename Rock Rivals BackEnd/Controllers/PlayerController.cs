@@ -22,28 +22,32 @@ public class PlayerController : ControllerBase
         _appLogger = appLogger;
     }
 
-    [HttpGet("check-active-game/{playerId}")]
-    public async Task<IActionResult> CheckPlayerActiveGame(string playerId)
+    [HttpGet("check-active-game")]
+    [Authorize]
+    public async Task<IActionResult> CheckPlayerActiveGame()
     {
         var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
         if (_appLogger != null && correlationId != null)
         {
             _appLogger.SetCorrelationId(correlationId);
-            _appLogger.LogMethodEntry("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new Dictionary<string, object?> { ["playerId"] = playerId }, correlationId);
+            _appLogger.LogMethodEntry("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), null, correlationId);
         }
 
         var stopwatch = Stopwatch.StartNew();
         try
         {
+            // Get player ID from JWT token
+            var playerId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            
             if (string.IsNullOrEmpty(playerId))
             {
-                _appLogger?.LogBranchDecision("PlayerController", "PlayerIdValidation", "Empty", new { playerId }, correlationId);
+                _appLogger?.LogBranchDecision("PlayerController", "UserAuthenticated", "No", null, correlationId);
                 stopwatch.Stop();
                 if (_appLogger != null && correlationId != null)
                 {
-                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new { error = "Player ID is required" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new { error = "User not authenticated" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
                 }
-                return BadRequest(new { message = "Player ID is required" });
+                return Unauthorized(new { message = "User not authenticated" });
             }
 
             var result = await _rockRivalsService.CheckPlayerActiveGameAsync(playerId);
@@ -102,10 +106,10 @@ public class PlayerController : ControllerBase
         catch (Exception ex)
         {
             stopwatch.Stop();
-            _logger.LogError(ex, "Error checking player active game for player {PlayerId}", playerId);
+            _logger.LogError(ex, "Error checking player active game");
             if (_appLogger != null && correlationId != null)
             {
-                _appLogger.LogError("PlayerController", $"Exception in {nameof(CheckPlayerActiveGame)}", ex, new Dictionary<string, object?> { ["playerId"] = playerId }, correlationId);
+                _appLogger.LogError("PlayerController", $"Exception in {nameof(CheckPlayerActiveGame)}", ex, null, correlationId);
             }
             return StatusCode(500, new { message = "Internal server error" });
         }
