@@ -115,6 +115,83 @@ public class PlayerController : ControllerBase
         }
     }
 
+    [HttpGet("close-game")]
+    [Authorize]
+    public async Task<IActionResult> CloseGame([FromQuery] string gameCode)
+    {
+        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
+        if (_appLogger != null && correlationId != null)
+        {
+            _appLogger.SetCorrelationId(correlationId);
+            _appLogger.LogMethodEntry("PlayerController", nameof(PlayerController), nameof(CloseGame), new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            // Get player ID from JWT token
+            var playerId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            
+            if (string.IsNullOrEmpty(playerId))
+            {
+                _appLogger?.LogBranchDecision("PlayerController", "UserAuthenticated", "No", null, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CloseGame), new { error = "User not authenticated" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
+                return Unauthorized(new { message = "User not authenticated" });
+            }
+
+            if (string.IsNullOrEmpty(gameCode))
+            {
+                _appLogger?.LogBranchDecision("PlayerController", "GameCodeValidation", "Empty", new { playerId }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CloseGame), new { error = "Game code is required" }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
+                return BadRequest(new { message = "Game code is required" });
+            }
+
+            // Call leave game with player status 2 (Left)
+            var result = await _rockRivalsService.LeaveGamePlayerAsync(gameCode, playerId, 2);
+            
+            if (!result)
+            {
+                _appLogger?.LogBranchDecision("PlayerController", "LeaveGameResult", "Failed", new { playerId, gameCode }, correlationId);
+                stopwatch.Stop();
+                if (_appLogger != null && correlationId != null)
+                {
+                    _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CloseGame), new { success = false }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                }
+                return BadRequest(new { message = "Failed to leave game. Player may not be in this game." });
+            }
+
+            stopwatch.Stop();
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CloseGame), new { success = true, gameCode }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+            }
+
+            return Ok(new 
+            { 
+                success = true,
+                message = $"Successfully left game {gameCode}" 
+            });
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            _logger.LogError(ex, "Error closing game for player");
+            if (_appLogger != null && correlationId != null)
+            {
+                _appLogger.LogError("PlayerController", $"Exception in {nameof(CloseGame)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
+            }
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
     [HttpGet("reconnect/{playerId}")]
     public async Task<IActionResult> ReconnectPlayer(string playerId)
     {
