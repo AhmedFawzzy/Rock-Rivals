@@ -12,13 +12,15 @@ public class GameService : IGameService
     private readonly IPlayerService _playerService;
     private readonly ICacheToDatabaseSyncService? _syncService;
     private readonly IApplicationLogger? _appLogger;
+    private readonly IRockRivalsService _rockRivalsService;
 
-    public GameService(InMemoryStorage storage, IPlayerService playerService, ICacheToDatabaseSyncService? syncService = null, IApplicationLogger? appLogger = null)
+    public GameService(IRockRivalsService rockRivalsService, InMemoryStorage storage, IPlayerService playerService, ICacheToDatabaseSyncService? syncService = null, IApplicationLogger? appLogger = null)
     {
         _storage = storage;
         _playerService = playerService;
         _syncService = syncService;
         _appLogger = appLogger;
+        _rockRivalsService = rockRivalsService;
     }
 
     public async Task<GameRoom> CreateGameAsync(string creatorName, string gameName = "", int maxPlayers = 4, bool isPublic = true, string? creatorUserId = null)
@@ -301,6 +303,7 @@ public class GameService : IGameService
 
         gameRoom.Players.Remove(player);
         _storage.RemovePlayer(playerId);
+        await _rockRivalsService.LeaveGamePlayerAsync(gameCode,playerId, (int)PlayerStatus.LeaveGame);
 
         // If creator left, assign new creator
         if (gameRoom.CreatorId == playerId && gameRoom.Players.Count > 0)

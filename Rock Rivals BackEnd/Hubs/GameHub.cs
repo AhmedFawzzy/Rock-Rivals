@@ -165,17 +165,21 @@ public class GameHub : Hub
                     var gameRoomDtoTask = MapToGameRoomDtoAsync(gameRoom);
                     var currentPlayerTask = _gameService.GetCurrentPlayerAsync(existingPlayer.GameRoomId);
                     var categoriesTask = GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, existingPlayer.GameRoomId);
-                    
+
                     // Wait for all parallel operations to complete
                     await Task.WhenAll(gameRoomDtoTask, currentPlayerTask, categoriesTask);
-                    
+
+
                     // Send updated game room to everyone
+                    var stateInfo15 = GetEventStateInfo(gameRoom.Code);
                     await Clients.Group(existingPlayer.GameRoomId).SendAsync("GameRoomUpdated", new
                     {
                         GameRoom = await gameRoomDtoTask,
                         CurrentPlayer = await currentPlayerTask,
                         CategoriesWithQuestions = await categoriesTask,
-                        PausedDuration = ReadingTimeDuration
+                        PausedDuration = ReadingTimeDuration,
+                        Phase = stateInfo15.Phase,
+                        Index = gameRoom.GameState.TurnOwnerId
                     });
                     
                     var completeTime = DateTime.UtcNow;
@@ -406,13 +410,16 @@ public class GameHub : Hub
                             var existingGameRoomDto = await MapToGameRoomDtoAsync(existingGameRoom);
                             var existingCurrentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
                             var existingCategoriesWithQuestions = await GetCategoriesWithQuestionsAsync(existingGameRoom.SelectedCategories, gameCode);
-                            
+
+                            var stateInfo16 = GetEventStateInfo(gameCode);
                             await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
                             {
                                 GameRoom = existingGameRoomDto,
                                 CurrentPlayer = existingCurrentPlayer,
                                 CategoriesWithQuestions = existingCategoriesWithQuestions,
-                                PausedDuration = ReadingTimeDuration
+                                PausedDuration = ReadingTimeDuration,
+                                Phase = stateInfo16.Phase,
+                                Index = existingGameRoom.GameState.TurnOwnerId
                             });
                             
                             // Send current game state to the reconnected player
@@ -571,14 +578,17 @@ public class GameHub : Hub
             // Send updated game room to all players (including the new player)
             var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
             var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, gameCode);
-            
+
             _logger.LogInformation($"Sending GameRoomUpdated event to group {gameCode} with {gameRoomDto.SelectedCategories.Count} categories");
+            var stateInfo15 = GetEventStateInfo(gameCode);
             await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
             {
                 GameRoom = gameRoomDto,
                 CurrentPlayer = currentPlayer,
                 CategoriesWithQuestions = categoriesWithQuestions,
-                PausedDuration = ReadingTimeDuration
+                PausedDuration = ReadingTimeDuration,
+                Phase = stateInfo15.Phase,
+                Index = gameRoom.GameState.TurnOwnerId
             });
             
             // Check if all players have joined - if so, start the auto-start timer
@@ -1282,14 +1292,16 @@ public class GameHub : Hub
                 var gameRoomDto = await MapToGameRoomDtoAsync(updatedGameRoom);
                 var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
                 var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(updatedGameRoom.SelectedCategories, gameCode);
-                
+
+                var stateInfo15 = GetEventStateInfo(gameCode);
                 await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
                 {
                     GameRoom = gameRoomDto,
                     CurrentPlayer = currentPlayer,
                     CategoriesWithQuestions = categoriesWithQuestions,
-                    PausedDuration = ReadingTimeDuration
-
+                    PausedDuration = ReadingTimeDuration,
+                    Phase = stateInfo15.Phase,
+                    Index = gameRoom.GameState.TurnOwnerId
                 });
             }
                 

@@ -5,7 +5,8 @@ public enum PlayerStatus
     Waiting,
     Active,
     Answered,
-    Disconnected
+    Disconnected,
+    LeaveGame
 }
 
 public class Player

@@ -668,6 +668,50 @@ public class RockRivalsService : IRockRivalsService
         }
     }
 
+    public async Task<bool> UpdateActiveGamePlayerStatusAsync(int playerRecordId, int newStatus)
+    {
+        try
+        {
+            var parameters = new Dictionary<string, object>
+            {
+                { "@action", "update-player-status" },
+                { "@id", playerRecordId },
+                { "@player_status", newStatus }
+            };
+
+            var result = await _databaseService.ExecuteStoredProcedureAsync("Rock_Rivals_Manage_Active_Game_Players", parameters);
+            return result.Rows.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating active game player status");
+            return false;
+        }
+    }
+
+    public async Task<bool> LeaveGamePlayerAsync(string gameCode, string playerId, int playerStatus)
+    {
+        try
+        {
+            var parameters = new Dictionary<string, object>
+            {
+                { "@action", "leave-game" },
+                { "@id", 0 }, // Required by SP validation
+                { "@code", gameCode },
+                { "@player_id", playerId },
+                { "@player_status", playerStatus }
+            };
+
+            var result = await _databaseService.ExecuteStoredProcedureAsync("Rock_Rivals_Hub", parameters);
+            return result.Rows.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error processing leave game for player");
+            return false;
+        }
+    }
+
     #endregion
 
     #region Active Game Questions Operations
