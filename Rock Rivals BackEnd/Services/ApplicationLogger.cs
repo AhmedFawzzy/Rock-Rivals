@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using LogLevel = Rock_Rivals_BackEnd.Models.Logging.LogLevel;
 
 namespace Rock_Rivals_BackEnd.Services;
 
@@ -52,19 +51,15 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Debug,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 MethodName = methodName,
                 ClassName = className,
-                EventName = "MethodEntry",
                 Message = $"Entering {className}.{methodName}",
                 InputParameters = parameters,
                 Timestamp = DateTime.UtcNow
             };
 
             // Start timer for this method
-            var timerKey = $"{className}.{methodName}.{logEntry.CorrelationId}";
+            var timerKey = $"{className}.{methodName}";
             _methodTimers[timerKey] = Stopwatch.StartNew();
 
             WriteLogEntry(logEntry);
@@ -91,12 +86,8 @@ public class ApplicationLogger : IApplicationLogger
 
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Debug,
-                CorrelationId = corrId ?? GenerateCorrelationId(),
                 MethodName = methodName,
                 ClassName = className,
-                EventName = "MethodExit",
                 Message = $"Exiting {className}.{methodName}",
                 ReturnValue = returnValue,
                 ExecutionTimeMs = actualExecutionTime,
@@ -117,9 +108,6 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Information,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 Message = message,
                 Metadata = metadata,
                 Timestamp = DateTime.UtcNow
@@ -139,9 +127,6 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Warning,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 Message = message,
                 Metadata = metadata,
                 Timestamp = DateTime.UtcNow
@@ -161,9 +146,6 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Error,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 Message = message,
                 Exception = exception != null ? ConvertException(exception) : null,
                 Metadata = metadata,
@@ -184,9 +166,6 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Debug,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 Message = message,
                 Metadata = metadata,
                 Timestamp = DateTime.UtcNow
@@ -206,18 +185,13 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = "SignalR",
-                Level = LogLevel.Information,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
-                EventName = "IncomingMessage",
-                Message = $"SignalR incoming: {methodName}",
+                Message = $"SignalR Incoming: {methodName}",
+
                 SignalR = new SignalRLogInfo
                 {
-                    ConnectionId = connectionId,
                     UserId = userId,
                     MethodName = methodName,
                     Arguments = arguments,
-                    EventType = "Incoming"
                 },
                 Timestamp = DateTime.UtcNow
             };
@@ -236,18 +210,12 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = "SignalR",
-                Level = LogLevel.Information,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
-                EventName = "OutgoingMessage",
                 Message = $"SignalR outgoing: {methodName}",
                 SignalR = new SignalRLogInfo
                 {
-                    ConnectionId = connectionId,
                     MethodName = methodName,
                     ReturnValue = returnValue,
                     GroupName = groupName,
-                    EventType = "Outgoing"
                 },
                 Timestamp = DateTime.UtcNow
             };
@@ -266,16 +234,10 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = "SignalR",
-                Level = LogLevel.Information,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
-                EventName = "Connection",
-                Message = $"SignalR connection established: {connectionId}",
+                Message = $"SignalR connection established:",
                 SignalR = new SignalRLogInfo
                 {
-                    ConnectionId = connectionId,
                     UserId = userId,
-                    EventType = "Connection"
                 },
                 Timestamp = DateTime.UtcNow
             };
@@ -294,15 +256,11 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = "SignalR",
-                Level = exception != null ? LogLevel.Error : LogLevel.Information,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 EventName = "Disconnection",
-                Message = $"SignalR disconnection: {connectionId}",
+                Message = $"SignalR disconnection",
                 Exception = exception != null ? ConvertException(exception) : null,
                 SignalR = new SignalRLogInfo
                 {
-                    ConnectionId = connectionId,
                     EventType = exception != null ? "Error" : "Disconnection"
                 },
                 Timestamp = DateTime.UtcNow
@@ -322,9 +280,6 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Information,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 EventName = "HttpRequest",
                 Message = $"{method} {path}",
                 Http = new HttpLogInfo
@@ -332,7 +287,6 @@ public class ApplicationLogger : IApplicationLogger
                     Method = method,
                     Path = path,
                     QueryString = queryString,
-                    RequestHeaders = headers
                 },
                 Timestamp = DateTime.UtcNow
             };
@@ -351,9 +305,6 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = statusCode >= 400 ? LogLevel.Warning : LogLevel.Information,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 EventName = "HttpResponse",
                 Message = $"HTTP {statusCode}",
                 Http = new HttpLogInfo
@@ -378,9 +329,6 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Information,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 EventName = "StateChange",
                 Message = $"State changed: {stateName}",
                 Metadata = new Dictionary<string, object?>
@@ -406,9 +354,6 @@ public class ApplicationLogger : IApplicationLogger
         {
             var logEntry = new ApplicationLogEntry
             {
-                Category = category,
-                Level = LogLevel.Debug,
-                CorrelationId = correlationId ?? GetCurrentCorrelationId() ?? GenerateCorrelationId(),
                 EventName = "BranchDecision",
                 Message = $"Decision at {decisionPoint}: {decision}",
                 Metadata = new Dictionary<string, object?>
