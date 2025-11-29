@@ -514,7 +514,7 @@ public class GameHub : Hub
                                 var currentPhase = existingGameRoom.GameState.CurrentPhase.ToString();
                                 object? activeQuestion = null;
 
-                                if (existingGameRoom.GameState.CurrentQuestionId.HasValue && 
+                                if (existingGameRoom.GameState.CurrentQuestionId.HasValue &&
                                     existingGameRoom.GameState.CurrentPhase == TurnPhase.AnsweringQuestion)
                                 {
                                     var question = _questionService.GetQuestionById(existingGameRoom.GameState.CurrentQuestionId.Value);
@@ -532,12 +532,13 @@ public class GameHub : Hub
                                         };
                                     }
                                 }
-
+                                var stateinfo = GetEventStateInfo(gameCode);
                                 await Clients.Caller.SendAsync("GameJoined", new
                                 {
                                     Player = existingPlayer,
                                     GameRoom = existingGameRoomDto,
-                                    CurrentPhase = currentPhase,
+                                    Phase = stateinfo.Phase,
+                                    Index = existingGameRoom.GameState.TurnOwnerId,
                                     ActiveQuestion = activeQuestion
                                 });
                                 
@@ -583,10 +584,13 @@ public class GameHub : Hub
                             }
                             else
                             {
+                                var stateinfo = GetEventStateInfo(gameCode);
                                 await Clients.Caller.SendAsync("GameJoined", new
                                 {
                                     Player = existingPlayer,
-                                    GameRoom = existingGameRoomDto
+                                    GameRoom = existingGameRoomDto,
+                                    Phase = stateinfo.Phase,
+                                    Index = existingGameRoom.GameState.TurnOwnerId
                                 });
                             }
                             
@@ -727,12 +731,13 @@ public class GameHub : Hub
                         };
                     }
                 }
-
+                var stateinfo = GetEventStateInfo(gameCode);
                 await Clients.Caller.SendAsync("GameJoined", new
                 {
                     Player = newPlayer,
                     GameRoom = gameRoomDto,
-                    CurrentPhase = currentPhase,
+                    Phase = stateinfo.Phase,
+                    Index = gameRoom.GameState.TurnOwnerId,
                     ActiveQuestion = activeQuestion
                 });
             }
@@ -767,12 +772,13 @@ public class GameHub : Hub
                     GameDuration = DateTime.UtcNow - gameRoom.CreatedAt,
                     EndedAt = DateTime.UtcNow
                 };
-
+                var stateinfo = GetEventStateInfo(gameCode);
                 await Clients.Caller.SendAsync("GameJoined", new
                 {
                     Player = newPlayer,
                     GameRoom = gameRoomDto,
-                    CurrentPhase = "Ended",
+                    Phase = stateinfo.Phase,
+                    Index = gameRoom.GameState.TurnOwnerId,
                     GameEndResults = gameEndResults
                 });
             }
