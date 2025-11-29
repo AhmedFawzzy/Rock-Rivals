@@ -1542,12 +1542,6 @@ public class GameHub : Hub
             }
             else if (phase == "Waiting for Answer")
             {
-                var allowedTime = gameRoom.GameState.QuestionStartTime.AddSeconds(AnswerPhaseDuration);
-                if (DateTime.UtcNow < allowedTime)
-                {
-                    _logger.LogWarning($"Player {player.Name} tried to notify timeout but game is in invalid state (StateId: {currentStateId})");
-                    return;
-                }
                 // We're in answer phase
                 timeoutType = "Answer";
             }
