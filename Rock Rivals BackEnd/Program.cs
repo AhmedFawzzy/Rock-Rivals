@@ -136,12 +136,11 @@ builder.Services.AddCors(options =>
 
 // Register services
 builder.Services.AddSingleton<InMemoryStorage>();
-builder.Services.AddScoped<IQuestionService, QuestionService>();
-builder.Services.AddScoped<IPlayerService, PlayerService>();
 builder.Services.AddScoped<IGameService, GameService>();
+builder.Services.AddScoped<IPlayerService, PlayerService>();
+builder.Services.AddScoped<IQuestionService, QuestionService>();
 builder.Services.AddScoped<IValidationService, ValidationService>();
 builder.Services.AddScoped<IGameStateService, GameStateService>();
-// TimerService removed - clients handle timers locally, server only sends cancellation events
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 // Register database services
@@ -150,6 +149,9 @@ builder.Services.AddScoped<IRockRivalsService, RockRivalsService>();
 builder.Services.AddScoped<ICacheToDatabaseSyncService, CacheToDatabaseSyncService>();
 builder.Services.AddSingleton<IGameStateMappingService, GameStateMappingService>();
 builder.Services.AddSingleton<ITimerMappingService, TimerMappingService>();
+
+// Register game re-hydration service
+builder.Services.AddScoped<IGameRehydrationService, GameRehydrationService>();
 
 // Register game state logger
 builder.Services.AddSingleton<IGameStateLogger, GameStateLogger>();

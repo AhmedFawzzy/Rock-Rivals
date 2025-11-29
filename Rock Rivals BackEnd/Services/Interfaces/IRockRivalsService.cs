@@ -26,6 +26,8 @@ public interface IRockRivalsService
     Task<DataTable> GetAllActiveGamesAsync();
     Task<DataTable> GetActiveGamesByUserIdAsync(string userId);
     Task<DataTable> CheckPlayerActiveGameAsync(string playerId);
+    Task<DataTable> GetActiveGameByIdAsync(int gameId);
+    Task<DataTable> GetActiveGameByCodeAsync(string gameCode);
     
     // Active Game Categories Operations
     Task<bool> UpdateActiveGameCategoryAsync(int id, int gameId, int categoryId);
