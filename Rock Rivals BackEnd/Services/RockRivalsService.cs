@@ -455,6 +455,54 @@ public class RockRivalsService : IRockRivalsService
         }
     }
 
+    public async Task<DataTable> GetActiveGameByCodeAsync(string gameCode)
+    {
+        try
+        {
+            // Try to use select-by-code if available, otherwise filter all games
+            var parameters = new Dictionary<string, object>
+            {
+                { "@action", "select-by-code" },
+                { "@code", gameCode }
+            };
+
+            var result = await _databaseService.ExecuteStoredProcedureAsync("Rock_Rivals_Manage_Active_Game", parameters);
+            
+            // If select-by-code is not supported and returns empty, fallback to filtering all games
+            if (result.Rows.Count == 0)
+            {
+                _logger.LogWarning($"select-by-code action not supported, falling back to filtering all games");
+                var allGamesParams = new Dictionary<string, object>
+                {
+                    { "@action", "select-all" }
+                };
+                
+                var allGames = await _databaseService.ExecuteStoredProcedureAsync("Rock_Rivals_Manage_Active_Game", allGamesParams);
+                
+                // Filter for the specific game code
+                var filteredRows = allGames.AsEnumerable()
+                    .Where(row => row.Field<string>("code") == gameCode);
+                
+                if (filteredRows.Any())
+                {
+                    var resultTable = allGames.Clone();
+                    foreach (var row in filteredRows)
+                    {
+                        resultTable.ImportRow(row);
+                    }
+                    return resultTable;
+                }
+            }
+            
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error getting active game by code: {gameCode}");
+            return new DataTable();
+        }
+    }
+
     #endregion
 
     #region Active Game Categories Operations

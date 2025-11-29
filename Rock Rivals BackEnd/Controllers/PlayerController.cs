@@ -4,6 +4,7 @@ using Rock_Rivals_BackEnd.Services.Interfaces;
 using Rock_Rivals_BackEnd.Extensions;
 using System.Data;
 using System.Diagnostics;
+using Rock_Rivals_BackEnd.Data;
 
 namespace Rock_Rivals_BackEnd.Controllers;
 
@@ -14,12 +15,21 @@ public class PlayerController : ControllerBase
     private readonly IRockRivalsService _rockRivalsService;
     private readonly ILogger<PlayerController> _logger;
     private readonly IApplicationLogger? _appLogger;
+    private readonly IGameRehydrationService _rehydrationService;
+    private readonly InMemoryStorage _storage;
 
-    public PlayerController(IRockRivalsService rockRivalsService, ILogger<PlayerController> logger, IApplicationLogger? appLogger = null)
+    public PlayerController(
+        IRockRivalsService rockRivalsService, 
+        ILogger<PlayerController> logger, 
+        IGameRehydrationService rehydrationService,
+        InMemoryStorage storage,
+        IApplicationLogger? appLogger = null)
     {
         _rockRivalsService = rockRivalsService;
         _logger = logger;
         _appLogger = appLogger;
+        _rehydrationService = rehydrationService;
+        _storage = storage;
     }
 
     [HttpGet("check-active-game")]
@@ -68,11 +78,40 @@ public class PlayerController : ControllerBase
             }
 
             var gameData = result.Rows[0];
+            var gameCode = gameData["game_code"]?.ToString();
+            
+            // Check if game exists in memory, re-hydrate if necessary
+            bool gameInMemory = !string.IsNullOrEmpty(gameCode) && _storage.GetGameRoom(gameCode) != null;
+            bool rehydrated = false;
+            
+            if (!gameInMemory && !string.IsNullOrEmpty(gameCode))
+            {
+                _logger.LogInformation($"Game {gameCode} exists in DB but not in memory. Attempting re-hydration...");
+                _appLogger?.LogBranchDecision("PlayerController", "GameInMemory", "No", new { gameCode }, correlationId);
+                
+                var rehydratedGame = await _rehydrationService.RehydrateGameAsync(gameCode);
+                
+                if (rehydratedGame != null)
+                {
+                    gameInMemory = true;
+                    rehydrated = true;
+                    _logger.LogInformation($"Successfully re-hydrated game {gameCode} with {rehydratedGame.Players.Count} players");
+                    _appLogger?.LogStateChange("PlayerController", "GameRehydrated", null, new { gameCode, playerCount = rehydratedGame.Players.Count }, correlationId);
+                }
+else
+                {
+                    _logger.LogWarning($"Failed to re-hydrate game {gameCode}");
+                    _appLogger?.LogBranchDecision("PlayerController", "RehydrationSuccess", "Failed", new { gameCode }, correlationId);
+                }
+            }
+            
             var activeGame = new
             {
                 hasActiveGame = true,
+                gameInMemory = gameInMemory,
+                rehydrated = rehydrated,
                 gameId = Convert.ToInt32(gameData["game_id"]),
-                gameCode = gameData["game_code"]?.ToString(),
+                gameCode = gameCode,
                 gameTitle = gameData["game_title"]?.ToString(),
                 gameStatus = Convert.ToInt32(gameData["game_status"]),
                 isActive = Convert.ToBoolean(gameData["is_active"]),
@@ -98,7 +137,7 @@ public class PlayerController : ControllerBase
             stopwatch.Stop();
             if (_appLogger != null && correlationId != null)
             {
-                _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new { hasActiveGame = true, gameCode = activeGame.gameCode }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
+                _appLogger.LogMethodExit("PlayerController", nameof(PlayerController), nameof(CheckPlayerActiveGame), new { hasActiveGame = true, gameCode = activeGame.gameCode, gameInMemory, rehydrated }, stopwatch.Elapsed.TotalMilliseconds, correlationId);
             }
 
             return Ok(activeGame);

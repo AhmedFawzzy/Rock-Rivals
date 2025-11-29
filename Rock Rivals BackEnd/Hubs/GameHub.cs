@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.SignalR;
-using Rock_Rivals_BackEnd.Enums;
-using Rock_Rivals_BackEnd.Services.Interfaces;
 using Rock_Rivals_BackEnd.Data;
+using Rock_Rivals_BackEnd.Enums;
+using Rock_Rivals_BackEnd.Services;
+using Rock_Rivals_BackEnd.Services.Interfaces;
 
 namespace Rock_Rivals_BackEnd.Hubs;
 
@@ -18,13 +19,16 @@ public class GameHub : Hub
     private readonly IGameStateLogger _gameStateLogger;
     private readonly IGameStateMappingService _gameStateMapping;
     private readonly ICacheToDatabaseSyncService? _syncService;
+    private readonly IGameRehydrationService rehydrationService;
+    private readonly IRockRivalsService rockRivalsService;
 
     public GameHub(IGameService gameService, IPlayerService playerService, 
                    IQuestionService questionService, IValidationService validationService,
                    IGameStateService gameStateService,
                    InMemoryStorage storage, ILogger<GameHub> logger, ITimerMappingService timerMapping,
                    IGameStateLogger gameStateLogger, IGameStateMappingService gameStateMapping,
-                   ICacheToDatabaseSyncService? syncService = null)
+                   ICacheToDatabaseSyncService? syncService = null, IGameRehydrationService rehydrationService = null, IRockRivalsService _rockRivalsService=null
+)
     {
         _gameService = gameService;
         _playerService = playerService;
@@ -37,6 +41,8 @@ public class GameHub : Hub
         _gameStateLogger = gameStateLogger;
         _gameStateMapping = gameStateMapping;
         _syncService = syncService;
+        this.rehydrationService = rehydrationService;
+        rockRivalsService = _rockRivalsService;
     }
 
     // Timer durations from database
@@ -124,77 +130,154 @@ public class GameHub : Hub
     {
         var connectStartTime = DateTime.UtcNow;
         _logger.LogInformation($"[{connectStartTime:HH:mm:ss.fff}] Client connected: {Context.ConnectionId}");
-        
-        // Try to find existing player by user ID
+
         var userId = Context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         Models.Game.Player? existingPlayer = null;
-        
+
         if (!string.IsNullOrEmpty(userId))
         {
-            // Search all players for this user ID
+            // ========== Check database first ==========
+            var activeGameData = await rockRivalsService.CheckPlayerActiveGameAsync(userId);
+
+            if (activeGameData.Rows.Count > 0)
+            {
+                var gameCode = activeGameData.Rows[0]["game_code"]?.ToString();
+                var playerIdFromDb = activeGameData.Rows[0]["player_id"]?.ToString();
+                var playerName = activeGameData.Rows[0]["player_name"]?.ToString();
+                var joinOrder = activeGameData.Rows[0]["join_order"] != DBNull.Value
+                    ? Convert.ToInt32(activeGameData.Rows[0]["join_order"])
+                    : 0;
+                var points = activeGameData.Rows[0]["points"] != DBNull.Value
+                    ? Convert.ToInt32(activeGameData.Rows[0]["points"])
+                    : 0;
+
+                if (!string.IsNullOrEmpty(gameCode))
+                {
+                    _logger.LogInformation($"Player {userId} has active game {gameCode} in database");
+
+                    // Ensure game is in memory (re-hydrate if needed)
+                    // This loads: game name, all players, all categories, all questions
+                    var gameRoom = await rehydrationService.EnsureGameInMemoryAsync(gameCode);
+
+                    if (gameRoom != null)
+                    {
+                        _logger.LogInformation($"Game {gameCode} ('{gameRoom.Name}') is now in memory with {gameRoom.Players.Count} players, {gameRoom.SelectedCategories.Count} categories, {gameRoom.UsedQuestionIds.Count} questions");
+
+                        // Verify the specific player exists in memory with correct UserId
+                        var playerInMemory = gameRoom.Players.FirstOrDefault(p => p.Id == playerIdFromDb);
+
+                        if (playerInMemory != null)
+                        {
+                            // Ensure UserId is set (critical for reconnection)
+                            if (string.IsNullOrEmpty(playerInMemory.UserId) || playerInMemory.UserId != userId)
+                            {
+                                playerInMemory.UserId = userId;
+                                _storage.UpdatePlayer(playerInMemory);
+                                _logger.LogInformation($"Updated player {playerInMemory.Name} (ID: {playerInMemory.Id}) with UserId {userId}, Score: {playerInMemory.Score}");
+                            }
+                            else
+                            {
+                                _logger.LogInformation($"Player {playerInMemory.Name} already in memory with correct UserId, Score: {playerInMemory.Score}");
+                            }
+                        }
+                        else
+                        {
+                            _logger.LogWarning($"Player {playerIdFromDb} not found in re-hydrated game {gameCode}. This shouldn't happen if re-hydration worked correctly.");
+
+                            // Fallback: create player from database data
+                            var newPlayer = new Models.Game.Player
+                            {
+                                Id = playerIdFromDb ?? Guid.NewGuid().ToString(),
+                                Name = playerName ?? "Unknown",
+                                GameRoomId = gameCode,
+                                Score = points,
+                                JoinOrder = joinOrder - 1,
+                                Status = PlayerStatus.Disconnected,
+                                UserId = userId,
+                                LastActivity = DateTime.UtcNow
+                            };
+
+                            gameRoom.Players.Add(newPlayer);
+                            _storage.AddPlayer(newPlayer);
+                            _logger.LogInformation($"Added missing player {newPlayer.Name} to game {gameCode} in memory");
+                        }
+
+                        // Log complete game state
+                        _logger.LogInformation($"Complete game state: {gameRoom.Players.Count} players, {gameRoom.SelectedCategories.Count} categories, Status: {gameRoom.Status}");
+                    }
+                    else
+                    {
+                        _logger.LogError($"Failed to re-hydrate game {gameCode} from database");
+                    }
+                }
+            }
+            // ================================================
+
+            // NOW search memory for the player (will find them after re-hydration)
             var allPlayers = _storage.GetAllPlayers();
-            existingPlayer = allPlayers.FirstOrDefault(p => 
-                p.UserId == userId && 
+            existingPlayer = allPlayers.FirstOrDefault(p =>
+                p.UserId == userId &&
                 !string.IsNullOrEmpty(p.GameRoomId) &&
                 p.Status == PlayerStatus.Disconnected);
-            
+
             if (existingPlayer != null)
             {
                 var playerFoundTime = DateTime.UtcNow;
                 _logger.LogInformation($"[{playerFoundTime:HH:mm:ss.fff}] Found disconnected player {existingPlayer.Name} (ID: {existingPlayer.Id}) in game {existingPlayer.GameRoomId}");
-                
+
                 // Update connection and status
                 existingPlayer.ConnectionId = Context.ConnectionId;
                 existingPlayer.Status = PlayerStatus.Active;
                 existingPlayer.LastActivity = DateTime.UtcNow;
                 _storage.UpdatePlayer(existingPlayer);
-                
+
                 // Rejoin SignalR group
                 await Groups.AddToGroupAsync(Context.ConnectionId, existingPlayer.GameRoomId);
-                
-                // Small delay to ensure group membership is established before sending events
                 await Task.Delay(50);
-                
-                // Get game room
-                var gameRoom = await _gameService.GetGameStatusAsync(existingPlayer.GameRoomId);
+
+                // Get the game room (already in memory from re-hydration)
+                var gameRoom = _storage.GetGameRoom(existingPlayer.GameRoomId);
                 if (gameRoom != null)
                 {
-                    // Send PlayerReconnected event IMMEDIATELY (before any heavy operations)
+                    // Send PlayerReconnected event
                     var playerReconnectedTime = DateTime.UtcNow;
                     await Clients.Group(existingPlayer.GameRoomId).SendAsync("PlayerReconnected", existingPlayer);
-                    _logger.LogInformation($"[{playerReconnectedTime:HH:mm:ss.fff}] Sent PlayerReconnected event for {existingPlayer.Name} in game {existingPlayer.GameRoomId} ({(playerReconnectedTime - connectStartTime).TotalMilliseconds:F0}ms after connection)");
-                    
-                    // Run heavy operations in parallel for faster response
+                    _logger.LogInformation($"[{playerReconnectedTime:HH:mm:ss.fff}] Sent PlayerReconnected event");
+
+                    // Send GameRoomUpdated
                     var gameRoomDtoTask = MapToGameRoomDtoAsync(gameRoom);
                     var currentPlayerTask = _gameService.GetCurrentPlayerAsync(existingPlayer.GameRoomId);
                     var categoriesTask = GetCategoriesWithQuestionsAsync(gameRoom.SelectedCategories, existingPlayer.GameRoomId);
 
-                    // Wait for all parallel operations to complete
                     await Task.WhenAll(gameRoomDtoTask, currentPlayerTask, categoriesTask);
 
-
-                    // Send updated game room to everyone
-                    var stateInfo15 = GetEventStateInfo(gameRoom.Code);
+                    var stateInfo = GetEventStateInfo(gameRoom.Code);
                     await Clients.Group(existingPlayer.GameRoomId).SendAsync("GameRoomUpdated", new
                     {
                         GameRoom = await gameRoomDtoTask,
                         CurrentPlayer = await currentPlayerTask,
                         CategoriesWithQuestions = await categoriesTask,
                         PausedDuration = ReadingTimeDuration,
-                        Phase = stateInfo15.Phase,
+                        Phase = stateInfo.Phase,
                         Index = gameRoom.GameState.TurnOwnerId
                     });
-                    
+
                     var completeTime = DateTime.UtcNow;
-                    var totalDuration = (completeTime - connectStartTime).TotalMilliseconds;
-                    _logger.LogInformation($"[{completeTime:HH:mm:ss.fff}] Auto-reconnection complete for {existingPlayer.Name} in {totalDuration:F0}ms");
+                    _logger.LogInformation($"[{completeTime:HH:mm:ss.fff}] Auto-reconnection complete in {(completeTime - connectStartTime).TotalMilliseconds:F0}ms");
+                }
+                else
+                {
+                    _logger.LogError($"Game {existingPlayer.GameRoomId} not found in memory after re-hydration attempt");
                 }
             }
+            else
+            {
+                _logger.LogInformation($"No disconnected player found in memory for userId: {userId}");
+            }
         }
-        
+
         await base.OnConnectedAsync();
     }
-
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         _logger.LogInformation($"=== DISCONNECTION DETECTED ===");
