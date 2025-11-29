@@ -70,8 +70,8 @@ public class GameHub : Hub
         }
 
         var phase = gameRoom.GameState.CurrentGameStateId.HasValue
-            ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value) ?? ""
-            : "";
+            ? _gameStateMapping.GetStateTitleById(gameRoom.GameState.CurrentGameStateId.Value) ?? "Waiting for Players"
+            : "Waiting for Players";
 
         var index = gameRoom.GameState.CurrentPlayerId;
 
@@ -577,6 +577,7 @@ public class GameHub : Hub
                                             CorrectAnswerIndex = question.CorrectAnswerIndex,
                                             Points = question.Points,
                                             Phase = currentStateName ?? "",
+                                            Delay = 2,
                                             IsUsed = true
                                         });
                                     }
@@ -698,12 +699,15 @@ public class GameHub : Hub
                 
                 _logger.LogInformation($"Sent AutoStartTimerStarted event to all players in game {gameCode} with duration {autoStartDuration} seconds");
             }
-                        
+
             // Send current game state to the new player
+            var stateinfo1 = GetEventStateInfo(gameCode);
             var gameJoinedData = new
             {
                 Player = newPlayer,
-                GameRoom = gameRoomDto
+                GameRoom = gameRoomDto,
+                Phase = stateinfo1.Phase,
+                Index = gameRoom.GameState.TurnOwnerId
             };
 
             // If game is in progress, include current phase and active question
@@ -831,6 +835,7 @@ public class GameHub : Hub
                             CorrectAnswerIndex = question.CorrectAnswerIndex,
                             Points = question.Points,
                             Phase = currentStateName ?? "",
+                            Delay = 2,
                             IsUsed = true // Question is being used now
                         };
 

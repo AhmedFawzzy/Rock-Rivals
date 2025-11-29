@@ -508,6 +508,7 @@ public class GameStateService : IGameStateService
             Duration = AnswerPhaseDuration,
             Phase = currentStateName ?? "",// Duration in seconds for first player to answer
             CurrentPlayerId = gameRoom.GameState.CurrentPlayerId,
+            Delay = 2,
             Index = gameRoom.GameState.CurrentPlayerId
         });
 
