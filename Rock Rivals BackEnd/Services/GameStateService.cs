@@ -19,7 +19,7 @@ public class GameStateService : IGameStateService
     private readonly IGameStateMappingService _gameStateMapping;
     private readonly ITimerMappingService _timerMapping;
     private readonly IRockRivalsService _rockRivalsService;
-    private readonly IApplicationLogger? _appLogger;
+    private readonly IMinimalLogger _minimalLogger;
 
     // Timer durations from database
     private int QuestionSelectionDuration => _timerMapping.GetQuestionSelectionDuration();
@@ -33,6 +33,7 @@ public class GameStateService : IGameStateService
                            IHubContext<GameHub> hubContext, 
                            ILogger<GameStateService> logger, IGameStateMappingService gameStateMapping,
                            ITimerMappingService timerMapping, IRockRivalsService rockRivalsService,
+                           IMinimalLogger minimalLogger,
                            ICacheToDatabaseSyncService? syncService = null, IApplicationLogger? appLogger = null)
     {
         _storage = storage;
@@ -45,8 +46,8 @@ public class GameStateService : IGameStateService
         _timerMapping = timerMapping;
         _rockRivalsService = rockRivalsService;
         _syncService = syncService;
-        _appLogger = appLogger;
-        
+        _minimalLogger = minimalLogger;
+
         // Initialize game state mapping and timer mapping on startup
         _ = Task.Run(async () => 
         {
@@ -77,25 +78,16 @@ public class GameStateService : IGameStateService
 
     public async Task<bool> TransitionToPhase(string gameCode, TurnPhase newPhase)
     {
-        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
-        if (_appLogger != null && correlationId != null)
-        {
-            _appLogger.SetCorrelationId(correlationId);
-            _appLogger.LogMethodEntry("GameStateService", nameof(GameStateService), nameof(TransitionToPhase), new Dictionary<string, object?> { ["gameCode"] = gameCode, ["newPhase"] = newPhase.ToString() }, correlationId);
-        }
-
         var stopwatch = Stopwatch.StartNew();
         try
         {
             var gameRoom = _storage.GetGameRoom(gameCode);
             if (gameRoom == null || !CanTransitionTo(gameRoom, newPhase))
             {
-                _appLogger?.LogBranchDecision("GameStateService", "CanTransition", "No", new { gameCode, gameRoomExists = gameRoom != null }, correlationId);
+                _minimalLogger.LogError("GameStateService", "TransitionToPhase", null, 
+                    new { gameCode, newPhase = newPhase.ToString() }, 
+                    "Cannot transition to phase");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(TransitionToPhase), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -104,51 +96,41 @@ public class GameStateService : IGameStateService
             _storage.UpdateGameRoom(gameRoom);
 
             _logger.LogInformation($"Game {gameCode} transitioned from {oldPhase} to {newPhase}");
-            _appLogger?.LogStateChange("GameStateService", "PhaseTransition", new { oldPhase = oldPhase.ToString() }, new { newPhase = newPhase.ToString() }, correlationId);
 
             // Handle phase-specific logic
             await HandlePhaseTransition(gameCode, oldPhase, newPhase);
 
-            stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(TransitionToPhase), true, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-            }
+            _minimalLogger.LogInfo("GameStateService", "TransitionToPhase", null, 
+                input: new { gameCode, oldPhase = oldPhase.ToString() }, 
+                output: new { newPhase = newPhase.ToString() }, 
+                action: "Phase transition", 
+                executionTimeMs: stopwatch.Elapsed.TotalMilliseconds);
 
+            stopwatch.Stop();
             return true;
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogError("GameStateService", $"Exception in {nameof(TransitionToPhase)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode, ["newPhase"] = newPhase.ToString() }, correlationId);
-            }
+            _minimalLogger.LogError("GameStateService", "TransitionToPhase", null, 
+                new { gameCode, newPhase = newPhase.ToString() }, 
+                ex.Message);
             throw;
         }
     }
 
     public async Task<bool> StartFirstTurn(string gameCode)
     {
-        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
-        if (_appLogger != null && correlationId != null)
-        {
-            _appLogger.SetCorrelationId(correlationId);
-            _appLogger.LogMethodEntry("GameStateService", nameof(GameStateService), nameof(StartFirstTurn), new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
-        }
-
         var stopwatch = Stopwatch.StartNew();
         try
         {
             var gameRoom = _storage.GetGameRoom(gameCode);
             if (gameRoom == null || gameRoom.Status != GameStatus.InProgress)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "GameRoomValid", "No", new { gameCode, gameRoomExists = gameRoom != null, status = gameRoom?.Status }, correlationId);
+                _minimalLogger.LogError("GameStateService", "StartFirstTurn", null, 
+                    new { gameCode }, 
+                    "Game room not found or not in progress");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartFirstTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -159,12 +141,10 @@ public class GameStateService : IGameStateService
             var currentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
             if (currentPlayer == null)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "CurrentPlayerFound", "No", new { gameCode }, correlationId);
+                _minimalLogger.LogError("GameStateService", "StartFirstTurn", null, 
+                    new { gameCode }, 
+                    "Current player not found");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartFirstTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -199,23 +179,22 @@ public class GameStateService : IGameStateService
             });
 
             _logger.LogInformation($"Started first turn for {currentPlayer.Name} (TurnOwner={currentPlayer.Id}) in game {gameCode}");
-            _appLogger?.LogStateChange("GameStateService", "FirstTurnStarted", null, new { playerId = currentPlayer.Id, playerName = currentPlayer.Name }, correlationId);
+            
+            _minimalLogger.LogInfo("GameStateService", "StartFirstTurn", currentPlayer.Id, 
+                input: new { gameCode }, 
+                output: new { playerId = currentPlayer.Id, playerName = currentPlayer.Name }, 
+                action: "First turn started", 
+                executionTimeMs: stopwatch.Elapsed.TotalMilliseconds);
 
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartFirstTurn), true, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-            }
-
             return true;
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogError("GameStateService", $"Exception in {nameof(StartFirstTurn)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
-            }
+            _minimalLogger.LogError("GameStateService", "StartFirstTurn", null, 
+                new { gameCode }, 
+                ex.Message);
             throw;
         }
     }
@@ -223,25 +202,16 @@ public class GameStateService : IGameStateService
 
     public async Task<bool> StartNewTurn(string gameCode)
     {
-        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
-        if (_appLogger != null && correlationId != null)
-        {
-            _appLogger.SetCorrelationId(correlationId);
-            _appLogger.LogMethodEntry("GameStateService", nameof(GameStateService), nameof(StartNewTurn), new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
-        }
-
         var stopwatch = Stopwatch.StartNew();
         try
         {
             var gameRoom = _storage.GetGameRoom(gameCode);
             if (gameRoom == null || gameRoom.Status != GameStatus.InProgress)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "GameRoomValid", "No", new { gameCode, gameRoomExists = gameRoom != null, status = gameRoom?.Status }, correlationId);
+                _minimalLogger.LogError("GameStateService", "StartNewTurn", null, 
+                    new { gameCode }, 
+                    "Game room not found or not in progress");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartNewTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -249,12 +219,9 @@ public class GameStateService : IGameStateService
             var gameEnded = await CheckAndHandleGameEnd(gameCode);
             if (gameEnded)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "GameEnded", "Yes", new { gameCode }, correlationId);
+                _minimalLogger.LogSimple("GameStateService", "StartNewTurn", null, 
+                    $"Game {gameCode} ended (all questions used)", stopwatch.Elapsed.TotalMilliseconds);
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartNewTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -262,12 +229,9 @@ public class GameStateService : IGameStateService
             var allDisconnected = await CheckAndHandleAllPlayersDisconnected(gameCode);
             if (allDisconnected)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "AllPlayersDisconnected", "Yes", new { gameCode }, correlationId);
+                _minimalLogger.LogSimple("GameStateService", "StartNewTurn", null, 
+                    $"Game {gameCode} ended (all players disconnected)", stopwatch.Elapsed.TotalMilliseconds);
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartNewTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -278,13 +242,8 @@ public class GameStateService : IGameStateService
             if (activePlayers.Count == 0)
             {
                 _logger.LogWarning($"StartNewTurn: No active players in game {gameCode}, ending game");
-                _appLogger?.LogBranchDecision("GameStateService", "ActivePlayers", "None", new { gameCode }, correlationId);
                 await HandleGameEndDueToDisconnections(gameCode);
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartNewTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -299,10 +258,6 @@ public class GameStateService : IGameStateService
             {
                 _logger.LogError($"StartNewTurn: Updated GameRoom not found for game {gameCode} after advancing turn");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartNewTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -313,13 +268,8 @@ public class GameStateService : IGameStateService
             if (newTurnOwner == null || newTurnOwner.Status == PlayerStatus.Disconnected)
             {
                 _logger.LogError($"StartNewTurn: New turn owner is invalid in game {gameCode}");
-                _appLogger?.LogBranchDecision("GameStateService", "NewTurnOwnerValid", "No", new { gameCode, turnOwnerId = updatedGameRoom.GameState.TurnOwnerId }, correlationId);
                 await HandleGameEndDueToDisconnections(gameCode);
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartNewTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -353,23 +303,24 @@ public class GameStateService : IGameStateService
             });
 
             _logger.LogInformation($"StartNewTurn: Started new turn for {newTurnOwner.Name} (TurnOwner={newTurnOwner.Id}) in game {gameCode}");
-            _appLogger?.LogStateChange("GameStateService", "NewTurnStarted", null, new { playerId = newTurnOwner.Id, playerName = newTurnOwner.Name, activePlayersCount = activePlayers.Count }, correlationId);
+            
+            // Minimal logging
+            _minimalLogger.LogInfo("GameStateService", "StartNewTurn", newTurnOwner.Id, 
+                input: new { gameCode }, 
+                output: new { playerId = newTurnOwner.Id, playerName = newTurnOwner.Name }, 
+                action: $"New turn started for {newTurnOwner.Name}", 
+                executionTimeMs: stopwatch.Elapsed.TotalMilliseconds);
 
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartNewTurn), true, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-            }
-
             return true;
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogError("GameStateService", $"Exception in {nameof(StartNewTurn)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode }, correlationId);
-            }
+            _logger.LogError(ex, $"Exception in StartNewTurn for game {gameCode}");
+            _minimalLogger.LogError("GameStateService", "StartNewTurn", null, 
+                new { gameCode }, 
+                ex.Message);
             throw;
         }
     }
@@ -377,37 +328,26 @@ public class GameStateService : IGameStateService
 
     public async Task<bool> ContinuePlayerTurn(string gameCode, string playerId)
     {
-        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
-        if (_appLogger != null && correlationId != null)
-        {
-            _appLogger.SetCorrelationId(correlationId);
-            _appLogger.LogMethodEntry("GameStateService", nameof(GameStateService), nameof(ContinuePlayerTurn), new Dictionary<string, object?> { ["gameCode"] = gameCode, ["playerId"] = playerId }, correlationId);
-        }
-
         var stopwatch = Stopwatch.StartNew();
         try
         {
             var gameRoom = _storage.GetGameRoom(gameCode);
             if (gameRoom == null || gameRoom.Status != GameStatus.InProgress)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "GameRoomValid", "No", new { gameCode, gameRoomExists = gameRoom != null, status = gameRoom?.Status }, correlationId);
+                _minimalLogger.LogError("GameStateService", "ContinuePlayerTurn", null, 
+                    new { gameCode }, 
+                    "Game room not found or not in progress");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(ContinuePlayerTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
             var player = gameRoom.Players.FirstOrDefault(p => p.Id == playerId);
             if (player == null)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "PlayerFound", "No", new { gameCode, playerId }, correlationId);
+                _minimalLogger.LogError("GameStateService", "ContinuePlayerTurn", null, 
+                    new { gameCode, playerId }, 
+                    "Player not found");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(ContinuePlayerTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -415,12 +355,9 @@ public class GameStateService : IGameStateService
             var gameEnded = await CheckAndHandleGameEnd(gameCode);
             if (gameEnded)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "GameEnded", "Yes", new { gameCode }, correlationId);
+                _minimalLogger.LogSimple("GameStateService", "ContinuePlayerTurn", null, 
+                    $"Game {gameCode} ended (all questions used)", stopwatch.Elapsed.TotalMilliseconds);
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(ContinuePlayerTurn), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false; // Game end event already sent
             }
 
@@ -459,64 +396,42 @@ public class GameStateService : IGameStateService
                 ContinuingPlayerName = player.Name
             });
 
-            // Client will handle timeout and call NotifyPlayerTimeout when timer expires
-
             _logger.LogInformation($"Player {player.Name} continues their turn in game {gameCode}");
-            _appLogger?.LogStateChange("GameStateService", "PlayerTurnContinued", null, new { playerId, playerName = player.Name }, correlationId);
+            
+            _minimalLogger.LogInfo("GameStateService", "ContinuePlayerTurn", playerId, 
+                input: new { gameCode }, 
+                output: new { playerId, playerName = player.Name }, 
+                action: "Player continues turn", 
+                executionTimeMs: stopwatch.Elapsed.TotalMilliseconds);
             
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(ContinuePlayerTurn), true, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-            }
-
             return true;
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogError("GameStateService", $"Exception in {nameof(ContinuePlayerTurn)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode, ["playerId"] = playerId }, correlationId);
-            }
+            _minimalLogger.LogError("GameStateService", "ContinuePlayerTurn", null, 
+                new { gameCode, playerId }, 
+                ex.Message);
             throw;
         }
     }
 
     public async Task<bool> StartAnsweringPhase(string gameCode, int questionId)
     {
-        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
-        if (_appLogger != null && correlationId != null)
-        {
-            _appLogger.SetCorrelationId(correlationId);
-            _appLogger.LogMethodEntry("GameStateService", nameof(GameStateService), nameof(StartAnsweringPhase), new Dictionary<string, object?> { ["gameCode"] = gameCode, ["questionId"] = questionId }, correlationId);
-        }
-
         var stopwatch = Stopwatch.StartNew();
         try
         {
             var gameRoom = _storage.GetGameRoom(gameCode);
             var selectingQuestionStateId = _gameStateMapping.GetSelectingQuestionStateId();
-            //if (gameRoom == null || gameRoom.GameState.CurrentGameStateId != selectingQuestionStateId)
-            //{
-            //    _appLogger?.LogBranchDecision("GameStateService", "GameStateValid", "No", new { gameCode, gameRoomExists = gameRoom != null, currentStateId = gameRoom?.GameState.CurrentGameStateId, expectedStateId = selectingQuestionStateId }, correlationId);
-            //    stopwatch.Stop();
-            //    if (_appLogger != null && correlationId != null)
-            //    {
-            //        _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartAnsweringPhase), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-            //    }
-            //    return false;
-            //}
 
             var question = await _questionService.GetQuestionByIdAsync(questionId);
             if (question == null)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "QuestionFound", "No", new { questionId }, correlationId);
+                _minimalLogger.LogError("GameStateService", "StartAnsweringPhase", null, 
+                    new { gameCode, questionId }, 
+                    "Question not found");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartAnsweringPhase), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -596,75 +511,59 @@ public class GameStateService : IGameStateService
             Index = gameRoom.GameState.CurrentPlayerId
         });
 
-        // Client will handle timeout and call NotifyPlayerTimeout when timer expires
-
         _logger.LogInformation($"Started answering phase for question {questionId} in game {gameCode}");
-        _appLogger?.LogStateChange("GameStateService", "AnsweringPhaseStarted", null, new { questionId, gameCode }, correlationId);
+        
+        _minimalLogger.LogInfo("GameStateService", "StartAnsweringPhase", null, 
+            input: new { gameCode, questionId }, 
+            output: new { questionId, points = question.Points }, 
+            action: "Answering phase started", 
+            executionTimeMs: stopwatch.Elapsed.TotalMilliseconds);
         
         stopwatch.Stop();
-        if (_appLogger != null && correlationId != null)
-        {
-            _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(StartAnsweringPhase), true, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-        }
-
         return true;
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogError("GameStateService", $"Exception in {nameof(StartAnsweringPhase)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode, ["questionId"] = questionId }, correlationId);
-            }
+            _minimalLogger.LogError("GameStateService", "StartAnsweringPhase", null, 
+                new { gameCode, questionId }, 
+                ex.Message);
             throw;
         }
     }
 
     public async Task<bool> ProcessAnswer(string gameCode, string playerId, int answerIndex)
     {
-        var correlationId = _appLogger?.GetCurrentCorrelationId() ?? _appLogger?.GenerateCorrelationId();
-        if (_appLogger != null && correlationId != null)
-        {
-            _appLogger.SetCorrelationId(correlationId);
-            _appLogger.LogMethodEntry("GameStateService", nameof(GameStateService), nameof(ProcessAnswer), new Dictionary<string, object?> { ["gameCode"] = gameCode, ["playerId"] = playerId, ["answerIndex"] = answerIndex }, correlationId);
-        }
-
         var stopwatch = Stopwatch.StartNew();
         try
         {
             var gameRoom = _storage.GetGameRoom(gameCode);
             if (gameRoom == null || gameRoom.GameState.CurrentQuestionId == null)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "GameRoomValid", "No", new { gameCode, gameRoomExists = gameRoom != null, hasQuestionId = gameRoom?.GameState.CurrentQuestionId != null }, correlationId);
+                _minimalLogger.LogError("GameStateService", "ProcessAnswer", null, 
+                    new { gameCode }, 
+                    "Game room not found or no active question");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(ProcessAnswer), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
             var question = await _questionService.GetQuestionByIdAsync(gameRoom.GameState.CurrentQuestionId.Value);
             if (question == null)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "QuestionFound", "No", new { questionId = gameRoom.GameState.CurrentQuestionId }, correlationId);
+                _minimalLogger.LogError("GameStateService", "ProcessAnswer", null, 
+                    new { gameCode, questionId = gameRoom.GameState.CurrentQuestionId }, 
+                    "Question not found");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(ProcessAnswer), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
             var player = gameRoom.Players.FirstOrDefault(p => p.Id == playerId);
             if (player == null)
             {
-                _appLogger?.LogBranchDecision("GameStateService", "PlayerFound", "No", new { playerId }, correlationId);
+                _minimalLogger.LogError("GameStateService", "ProcessAnswer", null, 
+                    new { gameCode, playerId }, 
+                    "Player not found");
                 stopwatch.Stop();
-                if (_appLogger != null && correlationId != null)
-                {
-                    _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(ProcessAnswer), false, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-                }
                 return false;
             }
 
@@ -838,23 +737,21 @@ public class GameStateService : IGameStateService
             await MoveToNextPlayerOrEndQuestion(gameCode);
         }
 
-        _appLogger?.LogStateChange("GameStateService", "AnswerProcessed", null, new { playerId, isCorrect, answerIndex }, correlationId);
+        _minimalLogger.LogInfo("GameStateService", "ProcessAnswer", playerId, 
+            input: new { gameCode, answerIndex }, 
+            output: new { isCorrect, points = question.Points }, 
+            action: isCorrect ? "Answer processed (Correct)" : "Answer processed (Incorrect)", 
+            executionTimeMs: stopwatch.Elapsed.TotalMilliseconds);
         
         stopwatch.Stop();
-        if (_appLogger != null && correlationId != null)
-        {
-            _appLogger.LogMethodExit("GameStateService", nameof(GameStateService), nameof(ProcessAnswer), true, stopwatch.Elapsed.TotalMilliseconds, correlationId);
-        }
-
         return true;
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            if (_appLogger != null && correlationId != null)
-            {
-                _appLogger.LogError("GameStateService", $"Exception in {nameof(ProcessAnswer)}", ex, new Dictionary<string, object?> { ["gameCode"] = gameCode, ["playerId"] = playerId, ["answerIndex"] = answerIndex }, correlationId);
-            }
+            _minimalLogger.LogError("GameStateService", "ProcessAnswer", null, 
+                new { gameCode, playerId, answerIndex }, 
+                ex.Message);
             throw;
         }
     }

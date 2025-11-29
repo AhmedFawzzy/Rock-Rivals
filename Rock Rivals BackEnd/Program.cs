@@ -157,6 +157,9 @@ builder.Services.AddSingleton<IGameStateLogger, GameStateLogger>();
 // Register comprehensive application logger
 builder.Services.AddSingleton<IApplicationLogger, ApplicationLogger>();
 
+// Register minimal logger for concise logging
+builder.Services.AddSingleton<IMinimalLogger, MinimalLogger>();
+
 // Register startup sync service
 builder.Services.AddHostedService<StartupSyncService>();
 

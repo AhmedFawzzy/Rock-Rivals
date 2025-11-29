@@ -5,4 +5,4 @@ public enum TurnPhase
     SelectingQuestion,
     AnsweringQuestion,
     ShowingResults
-} 
+}
