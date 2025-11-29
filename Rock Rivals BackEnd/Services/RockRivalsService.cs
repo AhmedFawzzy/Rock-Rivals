@@ -150,6 +150,19 @@ public class RockRivalsService : IRockRivalsService
     {
         try
         {
+            // Validate inputs before calling stored procedure
+            if (gameId <= 0)
+            {
+                _logger.LogWarning($"Invalid game ID ({gameId}) provided to UpdateGameStatusAsync. Skipping database update.");
+                return false;
+            }
+
+            if (newState <= 0)
+            {
+                _logger.LogWarning($"Invalid state ({newState}) provided for game ID {gameId}. Skipping database update. State must be greater than 0.");
+                return false;
+            }
+
             var parameters = new Dictionary<string, object>
             {
                 { "@action", "update-game-status" },
@@ -162,7 +175,7 @@ public class RockRivalsService : IRockRivalsService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error updating game status using hub stored procedure");
+            _logger.LogError(ex, $"Error updating game status for game ID {gameId} to state {newState} using hub stored procedure");
             return false;
         }
     }
