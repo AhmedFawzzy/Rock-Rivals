@@ -1419,6 +1419,10 @@ public class GameHub : Hub
                 {
                     gameRoom.GameState.TurnOwnerId = null;
                     gameRoom.GameState.CurrentPlayerId = null;
+                    if (gameRoom.GameState.CurrentGameStateId == _gameStateMapping.GetShowingMessageStateId())
+                    {
+                        gameRoom.GameState.CurrentGameStateId = _gameStateMapping.GetSelectingQuestionStateId();
+                    }
                 }
                 await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
                 {

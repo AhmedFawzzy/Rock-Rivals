@@ -620,12 +620,12 @@ public class GameStateService : IGameStateService
         await Task.Delay(UIFeedbackDelay * 1000);
 
             // Award points if correct
-        if (isCorrect)
-        {
-            var oldScore = player.Score;
-            await _playerService.UpdatePlayerScoreAsync(playerId, question.Points);
-            _logger.LogInformation($"Player {player.Name} answered correctly and earned {question.Points} points. Score: {oldScore} -> {player.Score}");
-        }
+        //if (isCorrect)
+        //{
+        //    var oldScore = player.Score;
+        //    await _playerService.UpdatePlayerScoreAsync(playerId, question.Points);
+        //    _logger.LogInformation($"Player {player.Name} answered correctly and earned {question.Points} points. Score: {oldScore} -> {player.Score}");
+        //}
 
         // In ProcessAnswer method, after isCorrect check:
         if (isCorrect)
