@@ -319,17 +319,18 @@ public class GameService : IGameService
             if (gameRoom.IsStaticRoom)
             {
                 // Static room - keep it alive, just update last activity
-                gameRoom.LastActivity = DateTime.UtcNow;
-                gameRoom.GracePeriodEndTime = null; // Clear any grace period
-                _storage.UpdateGameRoom(gameRoom);
+                // gameRoom.LastActivity = DateTime.UtcNow;
+                // gameRoom.GracePeriodEndTime = null; // Clear any grace period
+                // _storage.UpdateGameRoom(gameRoom);
                 Console.WriteLine($"Static game {gameCode} has no players but remains available for joining");
             }
             else
             {
                 // Non-static room - remove it
-                _storage.RemoveGameRoom(gameCode);
+                //_storage.RemoveGameRoom(gameCode);
                 Console.WriteLine($"Non-static game {gameCode} removed - no players remaining");
             }
+             _storage.UpdateGameRoom(gameRoom);
         }
         else
         {

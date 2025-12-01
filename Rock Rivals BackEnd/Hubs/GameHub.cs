@@ -491,7 +491,7 @@ public class GameHub : Hub
                             // Notify all players about reconnection
                             await Clients.Group(gameCode).SendAsync("PlayerReconnected", existingPlayer);
                             _logger.LogInformation($"Sent PlayerReconnected event for existing player {existingPlayer.Name} in game {gameCode}");
-                            
+
                             // Send updated game room to everyone
                             var existingGameRoomDto = await MapToGameRoomDtoAsync(existingGameRoom);
                             var existingCurrentPlayer = await _gameService.GetCurrentPlayerAsync(gameCode);
@@ -507,7 +507,7 @@ public class GameHub : Hub
                                 Phase = stateInfo16.Phase,
                                 Index = existingGameRoom.GameState.TurnOwnerId
                             });
-                            
+
                             // Send current game state to the reconnected player
                             if (existingGameRoom.Status == GameStatus.InProgress)
                             {
@@ -541,19 +541,28 @@ public class GameHub : Hub
                                     Index = existingGameRoom.GameState.TurnOwnerId,
                                     ActiveQuestion = activeQuestion
                                 });
-                                
+
                                 // Send current turn information
                                 var turnPlayer = existingGameRoom.Players.FirstOrDefault(p => p.Id == existingGameRoom.GameState.CurrentPlayerId);
                                 // Get current state name for Phase property
                                 var turnStateName = existingGameRoom.GameState.CurrentGameStateId.HasValue
                                     ? _gameStateMapping.GetStateTitleById(existingGameRoom.GameState.CurrentGameStateId.Value)
                                     : null;
+                                if (turnPlayer != null || existingGameRoom.GameState.CurrentPlayerId == null)
+                                {
+                                    _logger.LogInformation($"No current player found in game {gameCode}, assigning turn to reconnecting player {existingPlayer.Name}");
+                                    existingGameRoom.GameState.CurrentPlayerId = existingPlayer.Id;
+                                    existingGameRoom.GameState.TurnOwnerId = existingPlayer.Id;
+                                    _storage.UpdateGameRoom(existingGameRoom);
+                                    turnPlayer = existingPlayer;
+                                }
                                 await Clients.Caller.SendAsync("TurnStarted", new
                                 {
                                     CurrentPlayerId = existingGameRoom.GameState.CurrentPlayerId,
                                     CurrentPlayerName = turnPlayer?.Name ?? "",
                                     TimeLimit = QuestionSelectionDuration,
                                     Duration = QuestionSelectionDuration,
+                                    Index = existingGameRoom.GameState.CurrentPlayerId,
                                     Phase = turnStateName ?? "",
                                     PlayerContinues = false
                                 });
@@ -1406,6 +1415,11 @@ public class GameHub : Hub
                 var categoriesWithQuestions = await GetCategoriesWithQuestionsAsync(updatedGameRoom.SelectedCategories, gameCode);
 
                 var stateInfo15 = GetEventStateInfo(gameCode);
+                if (currentPlayer == null)
+                {
+                    gameRoom.GameState.TurnOwnerId = null;
+                    gameRoom.GameState.CurrentPlayerId = null;
+                }
                 await Clients.Group(gameCode).SendAsync("GameRoomUpdated", new
                 {
                     GameRoom = gameRoomDto,
